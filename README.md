@@ -106,8 +106,10 @@ result is kept for comparison in this tab. Reloading clears it.
 Choose **Daily** to play the same 20×20 board at normal speed for your local calendar day.
 **Replay daily board** resets the food sequence. Repeating the same moves yields the
 same placements because food is picked from the currently free cells. Pausing keeps the
-sequence. **Choose day** starts a fresh attempt on any of the seven most recent
-local dates. After midnight the list refreshes when you return to the tab
+sequence. If a replay click arrives after the tab loses focus, the current attempt
+stays paused with its position and time intact. **Choose day** starts a fresh
+attempt on any of the seven most recent local dates. After midnight the list
+refreshes when you return to the tab
 or use the day picker. If the picker was open at midnight, choosing a date
 that just left the list keeps the current board. The run keeps its date, food sequence and
 score, even after more than a week. Pick a different date to switch boards.

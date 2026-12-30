@@ -825,6 +825,55 @@ it("drops turns received after focus loss even before the blur handler runs", as
   expect(last().direction).toBe("up");
 });
 
+it("keeps daily progress when a delayed replay arrives outside the foreground", async () => {
+  const page = new EventTarget();
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {} }),
+    mode: Object.assign(new EventTarget(), { value: "", blur: vi.fn() }),
+    replay: Object.assign(new EventTarget(), { hidden: true, blur: vi.fn() }),
+    runSummary: { hidden: true, textContent: "" },
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: vi.fn(() => true),
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+  await import("../src/main");
+  ui.mode.value = "daily";
+  ui.mode.dispatchEvent(new Event("change"));
+  const current = () => render.mock.calls.slice(-1)[0][0];
+  const initial = current().snake;
+  frames.shift()!(0);
+  frames.shift()!(120);
+  const moved = current().snake;
+  expect(moved).not.toEqual(initial);
+
+  doc.hasFocus.mockReturnValue(false);
+  ui.replay.dispatchEvent(new Event("click"));
+  expect(current()).toMatchObject({ status: "paused", snake: moved });
+  expect(ui.runSummary.textContent).toContain("0:00.1");
+  expect(frames).toHaveLength(0);
+
+  page.dispatchEvent(new Event("blur"));
+  doc.hasFocus.mockReturnValue(true);
+  doc.hidden = true;
+  ui.replay.dispatchEvent(new Event("click"));
+  expect(current().snake).toEqual(moved);
+  expect(ui.replay.blur).not.toHaveBeenCalled();
+
+  doc.hidden = false;
+  ui.replay.dispatchEvent(new Event("click"));
+  expect(current()).toMatchObject({ status: "paused", snake: initial });
+  expect(ui.runSummary.textContent).toContain("0:00.0");
+  expect(ui.replay.blur).toHaveBeenCalledOnce();
+  expect(frames).toHaveLength(0);
+});
+
 it("replaces a paused standard run only on a deliberate foreground action", async () => {
   const page = new EventTarget();
   const ui = {

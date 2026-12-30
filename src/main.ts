@@ -613,6 +613,9 @@ function main(): void {
   preventHeldActivation(replay);
   replay?.addEventListener("click", () => {
     if (!boardAvailable || !daily) return;
+    // A queued activation can arrive before blur or after the tab was hidden.
+    // Pause the existing attempt before a restart can erase its moves and time.
+    if (document.hidden || !document.hasFocus()) return pause();
     restartBoard();
     replay.blur();
   });
