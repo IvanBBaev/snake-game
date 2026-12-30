@@ -1,3 +1,4 @@
+import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
 import { createRun } from "./run";
 import { attachInput } from "./input";
 import { createRenderer } from "./renderer";
@@ -10,21 +11,6 @@ const BASE_CONFIG: Partial<GameConfig> = {
   initialSnakeLength: 3,
   tickIntervalMs: 120,
 };
-
-interface BoardSize {
-  id: string;
-  name: string;
-  width: number;
-  height: number;
-}
-
-// Square boards so cells stay square on the fixed square canvas.
-const BOARD_SIZES: readonly BoardSize[] = [
-  { id: "small", name: "Small · 12×12", width: 12, height: 12 },
-  { id: "medium", name: "Medium · 20×20", width: 20, height: 20 },
-  { id: "large", name: "Large · 30×30", width: 30, height: 30 },
-];
-const DEFAULT_SIZE_ID = "medium";
 
 // Optional speed ramp: shave time off the tick every few points, down to a floor.
 const SPEED_STEP_MS = 6;
