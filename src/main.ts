@@ -1,5 +1,6 @@
 import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
 import { createRun } from "./run";
+import { attachSwipes } from "./swipe";
 import { attachInput } from "./input";
 import { createRenderer } from "./renderer";
 import { SKINS, DEFAULT_SKIN_ID, getSkin } from "./skins";
@@ -128,6 +129,12 @@ function main(): void {
   let boardSize = getBoardSize(loadSizeId());
   const run = createRun(configFor(boardSize));
   let nextFrame: number | undefined;
+  const cancelSwipe = attachSwipes(
+    canvas,
+    document.getElementById("swipe") as HTMLSelectElement | null,
+    () => run.state.status === "playing",
+    run.move,
+  );
   let best = loadBestScore();
   let skin = getSkin(loadSkinId());
 
@@ -154,7 +161,11 @@ function main(): void {
     }
     if (bestEl) bestEl.textContent = String(best);
     const paused = state.status === "paused";
-    if (resume) resume.hidden = !paused;
+    if (state.status !== "playing") cancelSwipe();
+    if (resume) {
+      resume.hidden = state.status === "playing";
+      if (!resume.hidden) resume.textContent = paused ? "Resume" : "Restart";
+    }
     const message = paused ? "Paused. Press Space or Enter to resume." : defaultHint;
     if (hint && hint.textContent !== message) hint.textContent = message;
     renderer.render(state, skin);
@@ -197,6 +208,7 @@ function main(): void {
       boardSize = getBoardSize(sizeSelect.value);
       saveSizeId(boardSize.id);
       // Changing the board size starts a fresh game on the new grid.
+      cancelSwipe();
       run.changeBoard(configFor(boardSize));
       draw();
       // Return focus to the game so arrow keys keep working.

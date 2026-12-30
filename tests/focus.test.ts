@@ -12,7 +12,7 @@ afterEach(() => {
 it("requires a fresh resume action after blur, page hide or lost visibility", async () => {
   const page = new EventTarget();
   const button = Object.assign(new EventTarget(), { hidden: true });
-  const canvas = { style: {} };
+  const canvas = Object.assign(new EventTarget(), { style: {} });
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
     hasFocus: () => true,

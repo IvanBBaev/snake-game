@@ -25,7 +25,8 @@ npm test         # run the Vitest suite
 
 ## How to play
 
-- **Move:** Arrow keys or **WASD**.
+- **Move** with the arrow keys, **WASD** or a swipe on the board. Choose a minimum
+  distance of 12, 24 or 48 pixels. Only a completed swipe turns the snake.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
   window pauses the run until you choose to continue.
 - **Restart** with **Space** or **Enter** after game over.
@@ -49,6 +50,7 @@ src/
   run.ts       # active time, pause, resume and restart
   renderer.ts  # draws GameState to the canvas (never mutates state)
   input.ts     # keyboard events -> direction / restart commands
+  swipe.ts     # pointer gestures and distance setting
   skins.ts     # selectable color themes
   types.ts     # shared types
 tests/

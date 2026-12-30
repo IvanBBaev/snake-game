@@ -41,6 +41,9 @@
         color: var(--accent);
       }
       canvas {
+        width: min(480px, 94vw);
+        height: auto;
+        touch-action: pinch-zoom;
         background: #161922;
         border: 2px solid #2a2f3a;
         border-radius: 8px;
@@ -48,12 +51,16 @@
       }
       #controls {
         display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 94vw;
         align-items: center;
         gap: 8px;
         font-size: 0.85rem;
         color: #8a909c;
       }
       #skin,
+      #swipe,
       #resume,
       #size {
         background: #161922;
@@ -65,11 +72,14 @@
         cursor: pointer;
       }
       #skin:focus,
+      #swipe:focus,
       #resume:focus,
       #size:focus {
         outline: 2px solid var(--accent);
       }
       #hint {
+        max-width: 94vw;
+        text-align: center;
         font-size: 0.85rem;
         color: #8a909c;
         margin: 0;
@@ -100,9 +110,15 @@
       <select id="size"></select>
       <label for="skin">Skin</label>
       <select id="skin"></select>
+      <label for="swipe">Minimum swipe</label>
+      <select id="swipe">
+        <option value="12">12 px</option>
+        <option value="24" selected>24 px</option>
+        <option value="48">48 px</option>
+      </select>
     </div>
     <button id="resume" type="button" hidden>Resume</button>
-    <p id="hint" role="status">Arrows / WASD to move &middot; Space or Enter to restart</p>
+    <p id="hint" role="status">Swipe or use arrows / WASD &middot; Space or Enter to restart</p>
     <p id="support">
       Enjoying it?
       <a href="https://ko-fi.com/ivanbbaev" target="_blank" rel="noopener noreferrer">&#9749; Support</a>

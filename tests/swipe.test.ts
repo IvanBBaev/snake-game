@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { attachSwipes, swipeDirection, swipeDistance } from "../src/swipe";
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+function setup() {
+  const capture = vi.fn();
+  const canvas = Object.assign(new EventTarget(), { setPointerCapture: capture });
+  const select = Object.assign(new EventTarget(), { value: "" });
+  const move = vi.fn();
+  let active = true;
+  const cancel = attachSwipes(
+    canvas as unknown as HTMLCanvasElement,
+    select as unknown as HTMLSelectElement,
+    () => active,
+    move,
+  );
+  function send(type: string, x: number, y: number, id = 1): void {
+    canvas.dispatchEvent(Object.assign(new Event(type), {
+      clientX: x, clientY: y, pointerId: id, isPrimary: id === 1, button: 0,
+    }));
+  }
+  return { capture, select, send, move, cancel, pause: () => { active = false; } };
+}
+
+describe("swipes", () => {
+  it("uses the dominant axis and accepts the threshold exactly", () => {
+    expect(swipeDirection(3, -24, 24)).toBe("up");
+    expect(swipeDirection(4, 25, 24)).toBe("down");
+    expect(swipeDirection(-24, -23, 24)).toBe("left");
+    expect(swipeDirection(35, 0, 24)).toBe("right");
+    expect(swipeDirection(23, 23, 24)).toBeNull();
+    expect(swipeDirection(48, 48, 24)).toBeNull();
+    expect(swipeDirection(0, -23, 24)).toBeNull();
+  });
+
+  it("ignores taps and uses the selected minimum for the next gesture", () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => "48", setItem });
+    const { select, send, move, capture } = setup();
+    expect(select.value).toBe("48");
+    send("pointerdown", 50, 50);
+    send("pointerup", 50, 50);
+    send("pointerdown", 50, 50);
+    send("pointerup", 35, 50);
+    expect(move).not.toHaveBeenCalled();
+    select.value = "12";
+    select.dispatchEvent(new Event("change"));
+    expect(setItem).toHaveBeenCalledWith("snake.swipeDistance", "12");
+    send("pointerdown", 50, 50);
+    expect(capture).toHaveBeenCalledWith(1);
+    send("pointerup", 35, 50, 2);
+    send("pointerup", 35, 50);
+    send("pointerup", 30, 50);
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(move).toHaveBeenCalledWith("left");
+  });
+
+  it("discards interrupted and multi-touch gestures and ignores paused input", () => {
+    const { send, move, cancel, pause } = setup();
+    for (const event of ["pointercancel", "lostpointercapture"]) {
+      send("pointerdown", 0, 0);
+      send(event, 0, 0);
+      send("pointerup", 100, 0);
+    }
+    send("pointerdown", 0, 0);
+    send("pointerdown", 0, 0, 2);
+    send("pointerup", 0, 100);
+    send("pointerdown", 0, 0);
+    cancel();
+    send("pointerup", 0, 100);
+    send("pointerdown", 0, 0);
+    pause();
+    send("pointerup", 0, 100);
+    send("pointerdown", 0, 0);
+    send("pointerup", 100, 0);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it("keeps the setting usable with invalid or unavailable storage", () => {
+    for (const stored of [null, "", "-1", "25", "0", "Infinity"]) {
+      expect(swipeDistance(stored)).toBe(24);
+    }
+    const fail = () => { throw new Error("storage disabled"); };
+    vi.stubGlobal("localStorage", { getItem: fail, setItem: fail });
+    const { select, send, move } = setup();
+    expect(select.value).toBe("24");
+    select.value = "12";
+    select.dispatchEvent(new Event("change"));
+    send("pointerdown", 0, 0);
+    send("pointerup", 0, 13);
+    expect(move).toHaveBeenCalledWith("down");
+  });
+});
