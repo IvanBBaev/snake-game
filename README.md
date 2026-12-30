@@ -25,7 +25,9 @@ npm test         # run the Vitest suite
 
 ## How to play
 
-- **Move** with the arrow keys, **WASD** or a swipe on the board. Choose a minimum
+- **Move** with the four direction buttons below the board, the arrow keys,
+  **WASD** or a swipe. Tap a direction once per turn. The buttons are disabled
+  while paused and after the game ends. For swipes, choose a minimum
   distance of 12, 24 or 48 pixels. Only a completed swipe turns the snake.
   Tap once per turn. Holding a key cannot override a later turn.
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.

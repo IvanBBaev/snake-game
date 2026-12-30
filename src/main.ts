@@ -3,7 +3,7 @@ import { dailyBoard } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun, formatDuration } from "./run";
 import { attachSwipes } from "./swipe";
-import { attachInput } from "./input";
+import { attachInput, attachTurnButtons } from "./input";
 import { createRenderer } from "./renderer";
 import { SKINS, DEFAULT_SKIN_ID, getSkin } from "./skins";
 import type { GameConfig } from "./types";
@@ -106,6 +106,13 @@ function main(): void {
     () => run.state.status === "playing",
     run.move,
   );
+  const turns = document.getElementById("turns") as HTMLFieldSetElement | null;
+  if (turns) {
+    attachTurnButtons(turns, canvas, (direction) => {
+      cancelSwipe();
+      run.move(direction);
+    });
+  }
   const records = createRecords();
   let shownScore = -1;
   const previous = document.getElementById("previous");
@@ -149,16 +156,18 @@ function main(): void {
       }
     }
     const paused = state.status === "paused";
-    if (state.status !== "playing") cancelSwipe();
-    if (pauseButton) pauseButton.hidden = state.status !== "playing";
+    const playing = state.status === "playing";
+    if (!playing) cancelSwipe();
+    if (turns && turns.disabled === playing) turns.disabled = !playing;
+    if (pauseButton) pauseButton.hidden = !playing;
     if (resume) {
-      resume.hidden = state.status === "playing";
+      resume.hidden = playing;
       if (!resume.hidden) resume.textContent = paused ? "Resume" : "Restart";
     }
     const message = paused ? "Paused. Press Space or Enter to resume." : defaultHint;
     if (hint && hint.textContent !== message) hint.textContent = message;
     renderer.render(state, skin);
-    if (state.status === "playing" && nextFrame === undefined) {
+    if (playing && nextFrame === undefined) {
       nextFrame = requestAnimationFrame(frame);
     }
   }

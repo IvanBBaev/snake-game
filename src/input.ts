@@ -101,3 +101,20 @@ export function attachInput(
   target.addEventListener("keydown", listener);
   return () => target.removeEventListener("keydown", listener);
 }
+
+/** Native buttons also work with switch controls and keyboard activation. */
+export function attachTurnButtons(
+  pad: HTMLFieldSetElement,
+  board: HTMLCanvasElement,
+  onTurn: (dir: Direction) => void,
+): void {
+  for (const dir of ["left", "up", "down", "right"] as const) {
+    pad.querySelector<HTMLButtonElement>(`#turn-${dir}`)?.addEventListener("click", (event) => {
+      if (pad.disabled) return;
+      onTurn(dir);
+      // A pointer player can switch to arrow keys without tabbing back.
+      // Keep focus on the button after native keyboard activation.
+      if (event.detail > 0) board.focus({ preventScroll: true });
+    });
+  }
+}

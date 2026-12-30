@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { attachTurnButtons } from "../src/input";
 
 vi.mock("../src/renderer", () => ({
   createRenderer: () => ({ render: vi.fn() }),
@@ -13,6 +14,7 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
   const page = new EventTarget();
   const button = Object.assign(new EventTarget(), { hidden: true, focus: vi.fn() });
   const pause = Object.assign(new EventTarget(), { hidden: true });
+  const turns = { disabled: true, querySelector: () => null };
   const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
@@ -20,6 +22,7 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
     documentElement: { style: { setProperty: vi.fn() } },
     getElementById: (id: string) => {
       if (id === "game") return canvas;
+      if (id === "turns") return turns;
       if (id === "resume") return button;
       if (id === "pause") return pause;
       return null;
@@ -34,7 +37,9 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
 
   await import("../src/main");
   expect(schedule).toHaveBeenCalledTimes(1);
+  expect(turns.disabled).toBe(false);
   page.dispatchEvent(new Event("blur"));
+  expect(turns.disabled).toBe(true);
   doc.hidden = true;
   doc.dispatchEvent(new Event("visibilitychange"));
   expect(cancel).toHaveBeenCalledTimes(1);
@@ -51,6 +56,7 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
   expect(schedule).toHaveBeenCalledTimes(1);
 
   press("Enter");
+  expect(turns.disabled).toBe(false);
   expect(button.hidden).toBe(true);
   expect(schedule).toHaveBeenCalledTimes(2);
   doc.hidden = true;
@@ -146,4 +152,34 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(schedule).toHaveBeenCalledTimes(1);
   ui.resume.dispatchEvent(new Event("click"));
   expect(schedule).toHaveBeenCalledTimes(2);
+});
+
+it("turns once on activation, respects pause and preserves keyboard focus", () => {
+  const keys = new Map<string, EventTarget>();
+  const pad = {
+    disabled: false,
+    querySelector(selector: string) {
+      const button = new EventTarget();
+      keys.set(selector, button);
+      return button;
+    },
+  };
+  const board = { focus: vi.fn() };
+  const move = vi.fn();
+  attachTurnButtons(pad as unknown as HTMLFieldSetElement, board as unknown as HTMLCanvasElement, move);
+  for (const direction of ["up", "left", "down", "right"]) {
+    const button = keys.get(`#turn-${direction}`)!;
+    button.dispatchEvent(Object.assign(new Event("click"), { detail: 0 }));
+    expect(move).toHaveBeenLastCalledWith(direction);
+  }
+  expect(board.focus).not.toHaveBeenCalled();
+  const tap = () => keys.get("#turn-left")!.dispatchEvent(Object.assign(new Event("click"), { detail: 1 }));
+  pad.disabled = true;
+  tap();
+  expect(move).toHaveBeenCalledTimes(4);
+  pad.disabled = false;
+  tap();
+  expect(move).toHaveBeenCalledTimes(5);
+  expect(board.focus).toHaveBeenCalledOnce();
+  expect(board.focus).toHaveBeenCalledWith({ preventScroll: true });
 });
