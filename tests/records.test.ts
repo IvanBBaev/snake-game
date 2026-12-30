@@ -56,12 +56,33 @@ describe("board and speed records", () => {
   it("ignores invalid stored values", () => {
     const values = storage();
     values.set("snake.speed", "unknown");
-    for (const invalid of ["-1", "3.5", "Infinity", "not a score"]) {
+    for (const invalid of ["-1", "3.5", "Infinity", "not a score", "8.9999999999999999", "0x20", "1e2"]) {
       values.set("snake.bestScore.medium.normal", invalid);
       const records = createRecords();
       expect(records.speed.id).toBe("normal");
       expect(records.record("medium", 0)).toBe(0);
     }
+  });
+
+  it("never retries a rounded fractional score from a delayed storage event", () => {
+    const values = storage();
+    const records = createRecords();
+    const day = "2026-03-19";
+    const key = "snake.bestScore.daily." + day;
+    records.record("medium", 8, day);
+
+    // A malformed notification arrives after the valid score was saved.
+    records.refresh("small", undefined, key, "11.0000000000000001");
+    expect(records.dailyBest(day)).toBe("8");
+    expect(records.pendingCount).toBe(0);
+    records.retryAll("small");
+    expect(values.get(key)).toBe("8");
+
+    // A real higher score reported by the other tab can still be recovered.
+    records.refresh("small", undefined, key, "11");
+    expect(records.dailyBest(day)).toBe("11 (tab only)");
+    records.retryAll("small");
+    expect(values.get(key)).toBe("11");
   });
 
   it("preserves the original ramp at normal speed and a shared minimum interval", () => {

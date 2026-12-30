@@ -33,6 +33,9 @@ function write(key: string, value: string): boolean {
 }
 
 function scoreOf(value: string | null | undefined): number {
+  // Check the stored digits first. Number can round a fractional score to
+  // an integer that a later retry would write over a real best.
+  if (value == null || !/^\d+$/.test(value)) return 0;
   const score = Number(value);
   return Number.isSafeInteger(score) && score > 0 ? score : 0;
 }
