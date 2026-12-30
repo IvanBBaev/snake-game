@@ -23,6 +23,23 @@ describe("run pause", () => {
     expect(run.state.snake[0]).toEqual({ x: 10, y: 9 });
   });
 
+  it("excludes suspended time and requires resume before the next tick", () => {
+    const run = createRun({ width: 12, height: 12, random: () => 0 }, 1_000);
+    run.frame(0, 120);
+    run.frame(250, 120);
+    const before = run.state;
+    expect(before.snake[0].x).toBe(8);
+    run.frame(1_250, 120);
+    expect(run.state).toEqual({ ...before, status: "paused" });
+    run.frame(60_000, 120);
+    expect(run.summary).toBeNull();
+    run.resumeOrRestart();
+    run.frame(60_100, 120);
+    expect(run.state).toEqual(before);
+    run.frame(60_580, 120);
+    expect(run.summary).toEqual({ won: false, food: 0, activeMs: 730 });
+  });
+
   it("does not start advancing when a different board is chosen while paused", () => {
     const run = createRun({ width: 12, height: 12 });
     run.pause();

@@ -550,3 +550,29 @@ it("lets a fresh key cancel a held swipe without swallowing the next gesture", a
   frames.shift()!(240);
   expect(render.mock.calls.slice(-1)[0][0].direction).toBe("left");
 });
+
+it("pauses a focused board after sleep without racing through missed frames", async () => {
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => id === "game" ? canvas : null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  await import("../src/main");
+  frames.shift()!(0);
+  frames.shift()!(250);
+  const position = render.mock.calls[1][0].snake;
+  frames.shift()!(60_000);
+  expect(render.mock.calls[2][0]).toMatchObject({ status: "paused", snake: position });
+  expect(frames).toHaveLength(0);
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space" }));
+  frames.shift()!(90_000);
+  expect(render.mock.calls[3][0]).toMatchObject({ status: "playing", snake: position });
+  frames.shift()!(90_120);
+  expect(render.mock.calls[4][0].snake).not.toEqual(position);
+});

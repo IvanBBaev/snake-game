@@ -5,7 +5,7 @@ import type { Direction, GameConfig } from "./types";
 type RunConfig = Partial<GameConfig> | (() => Partial<GameConfig>);
 
 /** Run time counts only frames in the foreground. */
-export function createRun(config: RunConfig) {
+export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
   const fresh = () => createGame(typeof config === "function" ? config() : config);
   let state = fresh();
   let last: number | undefined;
@@ -15,6 +15,12 @@ export function createRun(config: RunConfig) {
   function resetClock(): void {
     last = undefined;
     elapsed = 0;
+  }
+
+  function pause(): void {
+    if (state.status !== "playing") return;
+    state = { ...state, status: "paused" };
+    resetClock();
   }
 
   return {
@@ -31,11 +37,7 @@ export function createRun(config: RunConfig) {
       state = setDirection(state, direction);
     },
 
-    pause(): void {
-      if (state.status !== "playing") return;
-      state = { ...state, status: "paused" };
-      resetClock();
-    },
+    pause,
 
     resumeOrRestart(): void {
       if (state.status === "playing") return;
@@ -65,6 +67,8 @@ export function createRun(config: RunConfig) {
       if (!Number.isFinite(now) || !Number.isFinite(interval) || interval <= 0) return;
       if (last !== undefined && now < last) return;
       const delta = last === undefined ? 0 : now - last;
+      // A focused window can also stop receiving frames during system sleep.
+      if (delta >= pauseAfterMs) return pause();
       activeMs += delta;
       elapsed += delta;
       last = now;

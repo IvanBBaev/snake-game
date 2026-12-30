@@ -11,6 +11,7 @@ import type { Skin } from "./skins";
 
 const SKIN_KEY = "snake.skin";
 const SIZE_KEY = "snake.size";
+const PAUSE_AFTER_MS = 1_000;
 
 function getBoardSize(id: string): BoardSize {
   return BOARD_SIZES.find((s) => s.id === id) ?? BOARD_SIZES[1];
@@ -100,7 +101,7 @@ function main(): void {
   let days: ReturnType<typeof recentBoards> = [];
   let daily: (typeof days)[number] | undefined;
   let boardSize = getBoardSize(loadSizeId());
-  const run = createRun(configFor(boardSize));
+  const run = createRun(configFor(boardSize), PAUSE_AFTER_MS);
   let nextFrame: number | undefined;
   const cancelSwipe = attachSwipes(
     canvas,
