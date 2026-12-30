@@ -1,5 +1,5 @@
 import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
-import { dailyBoard } from "./daily";
+import { recentBoards } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun, formatDuration } from "./run";
 import { attachSwipes } from "./swipe";
@@ -96,7 +96,8 @@ function main(): void {
   const report = document.getElementById("runSummary");
   const defaultHint = hint?.textContent ?? "";
 
-  let daily: ReturnType<typeof dailyBoard> | undefined;
+  let days: ReturnType<typeof recentBoards> = [];
+  let daily: (typeof days)[number] | undefined;
   let boardSize = getBoardSize(loadSizeId());
   const run = createRun(configFor(boardSize));
   let nextFrame: number | undefined;
@@ -275,10 +276,32 @@ function main(): void {
   const mode = document.getElementById("mode") as HTMLSelectElement | null;
   const replay = document.getElementById("replay") as HTMLButtonElement | null;
   const date = document.getElementById("dailyDate");
+  const chooser = document.getElementById("dailyChooser");
+  const daySelect = document.getElementById("dailyBoard") as HTMLSelectElement | null;
+  function showDay(): void {
+    if (!date) return;
+    date.hidden = !daily;
+    date.textContent = daily ? `Daily board · ${daily.id}` : "";
+  }
+  daySelect?.addEventListener("change", () => {
+    if (!daily) return;
+    const selected = days.find((entry) => entry.id === daySelect.value);
+    if (!selected || selected === daily) return;
+    daily = selected;
+    showDay();
+    restartBoard();
+    canvas.focus({ preventScroll: true });
+  });
   if (mode) {
     mode.value = "standard";
     mode.addEventListener("change", () => {
-      daily = mode.value === "daily" ? dailyBoard(new Date()) : undefined;
+      days = mode.value === "daily" ? recentBoards(new Date()) : [];
+      daily = days[0];
+      if (chooser) chooser.hidden = !daily;
+      if (daySelect) {
+        daySelect.replaceChildren(...days.map((day) => new Option(day.id, day.id)));
+        if (daily) daySelect.value = daily.id;
+      }
       if (sizeSelect) {
         sizeSelect.disabled = Boolean(daily);
         sizeSelect.value = daily?.board.id ?? boardSize.id;
@@ -287,10 +310,7 @@ function main(): void {
         speedSelect.disabled = Boolean(daily);
         speedSelect.value = daily?.speed.id ?? records.speed.id;
       }
-      if (date) {
-        date.hidden = !daily;
-        date.textContent = daily ? `Daily board · ${daily.id}` : "";
-      }
+      showDay();
       if (replay) replay.hidden = !daily;
       if (previous) previous.hidden = Boolean(daily) || !records.previousBest;
       restartBoard();

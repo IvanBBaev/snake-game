@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dailyBoard } from "../src/daily";
+import { dailyBoard, recentBoards } from "../src/daily";
 import { createRecords } from "../src/records";
 import { createRun } from "../src/run";
 
@@ -67,5 +67,35 @@ describe("local daily board", () => {
     expect(again.record("medium", 0, day.id)).toBe(2);
     expect(again.record("medium", 0)).toBe(0);
     expect(again.record("medium", 0, next.id)).toBe(1);
+  });
+});
+
+describe("recent daily boards", () => {
+  it("uses the last seven local dates across leap days and the new year", () => {
+    const start = new Date(2024, 2, 1, 0, 5);
+    const original = start.getTime();
+    expect(recentBoards(start).map((day) => day.id)).toEqual([
+      "2024-03-01", "2024-02-29", "2024-02-28", "2024-02-27", "2024-02-26", "2024-02-25", "2024-02-24",
+    ]);
+    expect(start.getTime()).toBe(original);
+    const week = recentBoards(new Date(2027, 0, 1, 23, 55));
+    expect(week[0]!.id).toBe("2027-01-01");
+    expect(week[1]!.id).toBe("2026-12-31");
+    expect(week[6]!.id).toBe("2026-12-26");
+  });
+
+  it("restores the original board on a prior date while staying paused", () => {
+    const [today, yesterday] = recentBoards(new Date(2026, 2, 30, 0, 5));
+    const prior = dailyBoard(new Date(2026, 2, 29, 21));
+    expect(yesterday!.id).toBe(prior.id);
+    const run = createRun(today!.create);
+    run.pause();
+    run.changeBoard(yesterday!.create);
+    expect(run.state.status).toBe("paused");
+    const original = createRun(prior.create);
+    expect(run.state.food).toEqual(original.state.food);
+    expect(run.state.random()).toBe(original.state.random());
+    run.changeBoard(today!.create);
+    expect(run.state.food).toEqual(createRun(today!.create).state.food);
   });
 });

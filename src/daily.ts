@@ -35,3 +35,10 @@ export function dailyBoard(date: Date) {
     },
   };
 }
+
+/** Calendar days, not 24-hour offsets. Some local days change length. */
+export function recentBoards(today: Date) {
+  return Array.from({ length: 7 }, (_, offset) =>
+    dailyBoard(new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset, 12)),
+  );
+}

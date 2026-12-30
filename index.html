@@ -86,6 +86,7 @@
         color: #8a909c;
       }
       #mode,
+      #dailyBoard,
       #replay,
       #retryRecord,
       #pause,
@@ -103,6 +104,7 @@
         cursor: pointer;
       }
       #mode:focus,
+      #dailyBoard:focus,
       #replay:focus,
       #retryRecord:focus,
       #pause:focus,
@@ -170,6 +172,10 @@
         <option value="standard">Standard</option>
         <option value="daily">Daily</option>
       </select>
+      <label id="dailyChooser" hidden>
+        Choose day
+        <select id="dailyBoard"></select>
+      </label>
       <label for="size">Board</label>
       <select id="size"></select>
       <label for="speed">Speed</label>

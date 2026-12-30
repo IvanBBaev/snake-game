@@ -53,8 +53,10 @@ npm test         # run the Vitest suite
 Choose **Daily** to play the same 20×20 board at normal speed for your local calendar day.
 **Replay daily board** resets the food sequence. Repeating the same moves yields the
 same placements because food is picked from the currently free cells. Pausing keeps the
-sequence. The displayed date stays fixed through midnight until you leave and re-enter
-Daily. Daily records stay separate by date. **Standard** restores your board and speed.
+sequence. **Choose day** starts a fresh attempt on any of the seven most recent
+local dates. The list and the selected board stay fixed through midnight until
+you leave and re-enter Daily. Each date has its own best score. **Standard**
+restores your board and speed.
 No account or network request is needed.
 
 ## Deployment
