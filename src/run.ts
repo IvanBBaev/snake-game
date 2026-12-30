@@ -28,6 +28,10 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
       return state;
     },
 
+    get elapsedMs() {
+      return activeMs;
+    },
+
     get summary() {
       if (state.status !== "won" && state.status !== "gameover") return null;
       return { food: state.score, activeMs, won: state.status === "won" };

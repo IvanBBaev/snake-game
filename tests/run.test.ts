@@ -14,12 +14,15 @@ describe("run pause", () => {
     run.move("down");
     run.frame(60_000, 120);
     expect(run.state).toEqual({ ...before, status: "paused" });
+    expect(run.elapsedMs).toBe(119);
+    expect(run.summary).toBeNull();
     run.resumeOrRestart();
     expect(run.state).toEqual(before);
     run.frame(60_005, 120);
     run.frame(60_124, 120);
     expect(run.state).toEqual(before);
     run.frame(60_125, 120);
+    expect(run.elapsedMs).toBe(239);
     expect(run.state.snake[0]).toEqual({ x: 10, y: 9 });
   });
 

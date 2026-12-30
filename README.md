@@ -32,6 +32,8 @@ npm test         # run the Vitest suite
   A direction key or button cancels any swipe still in progress.
   Tap once per turn. Holding a key cannot override a later turn.
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.
+  Check the food collected, active time and current milliseconds per move
+  without ending the run. A lower number means a faster snake.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
   window pauses the run until you choose to continue. A key press or
   swipe that arrives after focus is lost cannot steer the resumed game.

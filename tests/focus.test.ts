@@ -720,3 +720,45 @@ it("replaces a paused standard run only on a deliberate foreground action", asyn
   frames.shift()!(3_090);
   expect(current().snake[0]).toEqual(moved[0]);
 });
+
+it("shows the current cadence and cumulative active time on pause, then resets on start over", async () => {
+  const page = new EventTarget();
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
+    runSummary: { hidden: true, textContent: "" },
+    startOver: Object.assign(new EventTarget(), { hidden: true }),
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => key === "snake.speed" ? "relaxed" : null, setItem: vi.fn(),
+  });
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+  await import("../src/main");
+  frames.shift()!(0);
+  frames.shift()!(130);
+  expect(ui.runSummary.hidden).toBe(true);
+  page.dispatchEvent(new Event("blur"));
+  expect(ui.runSummary).toEqual({
+    hidden: false, textContent: "Food collected: 0 · Survival time: 0:00.1 · 160 ms per move",
+  });
+  ui.game.dispatchEvent(new Event("contextlost"));
+  expect(ui.runSummary.hidden).toBe(true);
+  ui.game.dispatchEvent(new Event("contextrestored"));
+  expect(ui.runSummary.textContent).toContain("0:00.1");
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space" }));
+  expect(ui.runSummary).toEqual({ hidden: true, textContent: "" });
+  frames.shift()!(60_000);
+  frames.shift()!(60_140);
+  page.dispatchEvent(new Event("blur"));
+  expect(ui.runSummary.textContent).toContain("0:00.2");
+  ui.startOver.dispatchEvent(new Event("click"));
+  expect(ui.runSummary.textContent).toContain("0:00.0");
+});

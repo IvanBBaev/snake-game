@@ -267,6 +267,9 @@ function main(): void {
         const outcome = summary.won ? "Board cleared" : "Game over";
         report.hidden = false;
         report.textContent = `${outcome} · Food collected: ${summary.food} · Survival time: ${formatDuration(summary.activeMs)}`;
+      } else if (state.status === "paused" && boardAvailable) {
+        report.hidden = false;
+        report.textContent = `Food collected: ${state.score} · Survival time: ${formatDuration(run.elapsedMs)} · ${intervalFor(state.score)} ms per move`;
       } else if (!report.hidden) {
         report.hidden = true;
         report.textContent = "";
