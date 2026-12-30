@@ -65,6 +65,11 @@ export function attachSwipes(
   const abort = (event: PointerEvent) => {
     if (event.pointerId === start?.id) cancel();
   };
+  // A mouse reports a second button through pointermove, not another
+  // pointerdown. Only an uninterrupted primary drag counts as a swipe.
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse" && event.buttons !== 1) abort(event);
+  });
   canvas.addEventListener("pointerleave", (event) => {
     if (!start?.captured) abort(event);
   });
@@ -74,7 +79,7 @@ export function attachSwipes(
     if (!start || event.pointerId !== start.id) return;
     const { x, y } = start;
     cancel();
-    if (!active()) return;
+    if (!active() || event.button !== 0) return;
     const dir = swipeDirection(event.clientX - x, event.clientY - y, distance);
     if (dir) move(dir);
   });

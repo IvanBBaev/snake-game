@@ -15,9 +15,9 @@ function setup() {
     () => active,
     move,
   );
-  function send(type: string, x: number, y: number, id = 1): void {
+  function send(type: string, x: number, y: number, id = 1, input: PointerEventInit = {}): void {
     canvas.dispatchEvent(Object.assign(new Event(type), {
-      clientX: x, clientY: y, pointerId: id, isPrimary: id === 1, button: 0,
+      clientX: x, clientY: y, pointerId: id, isPrimary: id === 1, button: 0, ...input,
     }));
   }
   return { capture, select, send, move, cancel, pause: () => { active = false; } };
@@ -75,6 +75,28 @@ describe("swipes", () => {
     send("pointerdown", 0, 0);
     send("pointerup", 100, 0);
     expect(move).not.toHaveBeenCalled();
+  });
+
+  it("does not turn on a multi-button mouse drag in either release order", () => {
+    const { send, move } = setup();
+    const mouse = (type: string, x: number, button: number, buttons: number) =>
+      send(type, x, 0, 1, { pointerType: "mouse", button, buttons });
+
+    mouse("pointerdown", 0, 0, 1);
+    mouse("pointermove", 5, 2, 3);
+    mouse("pointermove", 10, 2, 1);
+    mouse("pointerup", 50, 0, 0);
+    // Even if no intermediate event arrives, releasing the secondary
+    // button must not finish the original primary drag.
+    mouse("pointerdown", 0, 0, 1);
+    mouse("pointerup", 50, 2, 0);
+    expect(move).not.toHaveBeenCalled();
+
+    mouse("pointerdown", 0, 0, 1);
+    mouse("pointermove", 25, -1, 1);
+    mouse("pointerup", 50, 0, 0);
+    expect(move).toHaveBeenCalledOnce();
+    expect(move).toHaveBeenCalledWith("right");
   });
 
   it("allows on-board swipes when capture fails and discards a pointer that left the board", () => {
