@@ -762,3 +762,42 @@ it("shows the current cadence and cumulative active time on pause, then resets o
   ui.startOver.dispatchEvent(new Event("click"));
   expect(ui.runSummary.textContent).toContain("0:00.0");
 });
+
+it("updates both records when a suspended page returns and leaves the board paused", async () => {
+  const page = new EventTarget();
+  const game = Object.assign(new EventTarget(), { style: {} });
+  const best = { textContent: "" };
+  const previous = { textContent: "", hidden: true };
+  const resume = Object.assign(new EventTarget(), { hidden: true });
+  const ui = { game, best, previous, resume };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const key = "snake.bestScore.medium.normal";
+  const scores = new Map([[key, "6"], ["snake.bestScore", "8"]]);
+  const setItem = vi.fn();
+  const schedule = vi.fn().mockReturnValue(3);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("localStorage", { getItem: (id: string) => scores.get(id) ?? null, setItem });
+  vi.stubGlobal("requestAnimationFrame", schedule);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  await import("../src/main");
+  expect(best.textContent).toBe("6");
+  expect(previous.hidden).toBe(false);
+  page.dispatchEvent(new Event("pagehide"));
+  scores.set(key, "12");
+  scores.delete("snake.bestScore");
+  page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  expect(best.textContent).toBe("12");
+  expect(previous.hidden).toBe(true);
+  scores.clear();
+  page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  expect(best.textContent).toBe("0");
+  expect(resume.hidden).toBe(false);
+  expect(schedule).toHaveBeenCalledTimes(1);
+  expect(setItem).not.toHaveBeenCalled();
+});

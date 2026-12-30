@@ -40,6 +40,9 @@ function scoreOf(value: string | null | undefined): number {
 export function createRecords() {
   const scores = new Map<string, number>();
   const pending = new Set<string>();
+  // A missing key after back/forward navigation means a removal only if
+  // a score was previously on disk. A first failed save has no key yet.
+  const persistedKeys = new Set<string>();
   let speed = speedFor(read("snake.speed") ?? null);
 
   function scoreKey(boardId: string, dailyId?: string, speedId = speed.id): string {
@@ -57,13 +60,42 @@ export function createRecords() {
     return String(score) + (pending.has(key) && score > persisted ? " (tab only)" : "");
   }
 
+  function forget(key: string): void {
+    scores.delete(key);
+    pending.delete(key);
+    persistedKeys.delete(key);
+  }
+
+  function readRecord(key: string): string | null | undefined {
+    const saved = read(key);
+    if (saved === null && persistedKeys.has(key)) forget(key);
+    if (saved != null) persistedKeys.add(key);
+    return saved;
+  }
+
+  function observe(key: string, value?: string | null): number {
+    if (value === null) forget(key);
+    const saved = readRecord(key);
+    const stored = scoreOf(saved);
+    // Two tabs may both read the old score before either writes. A later
+    // lower write leaves the best known score in memory only. Reconcile
+    // inactive boards too, without writing in response to a storage event.
+    const notified = saved === null ? 0 : scoreOf(value);
+    const best = Math.max(scores.get(key) ?? 0, notified, stored);
+    if (stored >= best) pending.delete(key);
+    else if (saved != null) pending.add(key);
+    scores.set(key, best);
+    return best;
+  }
+
   function recordScore(key: string, score: number): number {
     // A score can change in another tab before its storage event arrives.
-    const stored = read(key);
+    const stored = readRecord(key);
     const best = Math.max(scores.get(key) ?? 0, scoreOf(stored));
     const next = Number.isSafeInteger(score) && score > best ? score : best;
     if (next > best || pending.has(key)) {
       if (scoreOf(stored) >= next || (stored !== undefined && write(key, String(next)))) {
+        persistedKeys.add(key);
         pending.delete(key);
       } else {
         pending.add(key);
@@ -108,6 +140,15 @@ export function createRecords() {
       }
       return recordScore(current, 0);
     },
+    // A cached page can miss storage events. Refresh every visited board
+    // without saving, resetting the current speed or resuming play.
+    revisit(boardId: string, dailyId?: string): number {
+      const current = scoreKey(boardId, dailyId);
+      for (const key of [...scores.keys()]) {
+        if (key !== current) observe(key);
+      }
+      return observe(current);
+    },
     // Never echo a storage event back to storage or change this tab's speed.
     refresh(
       boardId: string,
@@ -119,23 +160,12 @@ export function createRecords() {
       if (key === null) {
         scores.clear();
         pending.clear();
+        persistedKeys.clear();
       } else if (key !== current && !scores.has(key)) {
         return undefined;
-      } else if (value === null) {
-        scores.delete(key);
-        pending.delete(key);
       }
       const changed = key ?? current;
-      const saved = read(changed);
-      const stored = scoreOf(saved);
-      // Two tabs may both read the old score before either writes. A later
-      // lower write leaves the best known score in memory only. Reconcile
-      // inactive boards too, without writing in response to a storage event.
-      const notified = saved === null ? 0 : scoreOf(value);
-      const best = Math.max(scores.get(changed) ?? 0, notified, stored);
-      if (stored >= best) pending.delete(changed);
-      else if (saved != null) pending.add(changed);
-      scores.set(changed, best);
+      const best = observe(changed, value);
       return changed === current ? best : undefined;
     },
   };

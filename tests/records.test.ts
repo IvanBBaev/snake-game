@@ -289,3 +289,55 @@ it("respects a removal after a conflict, including an older delayed notification
   expect(records.pendingCount).toBe(0);
   expect(values.has(key)).toBe(false);
 });
+
+it("reconciles missed changes on every visited board without writing or adopting another speed", () => {
+  const values = storage();
+  const records = createRecords();
+  const day = "2026-03-19";
+  const old = "snake.bestScore.daily." + day;
+  const small = "snake.bestScore.small.normal";
+  const medium = "snake.bestScore.medium.normal";
+  records.record("medium", 5);
+  records.record("medium", 7, day);
+  records.record("small", 3);
+  values.set(medium, "11");
+  values.set("snake.speed", "fast");
+  values.delete(old);
+  values.set(small, "2");
+  const before = [...values];
+  expect(records.revisit("medium")).toBe(11);
+  expect(records.speed.id).toBe("normal");
+  expect(records.dailyBest(day)).toBe("—");
+  expect(records.compare("small")[1]).toBe("3 (tab only)");
+  expect(records.pendingCount).toBe(1);
+  expect([...values]).toEqual(before);
+  values.delete(small);
+  records.revisit("medium");
+  expect(records.pendingCount).toBe(0);
+  records.retryAll("medium");
+  expect(values.has(small)).toBe(false);
+  expect(values.has(old)).toBe(false);
+});
+
+it("keeps a first failed save but respects removal of a previously stored score", () => {
+  const values = new Map([["snake.bestScore.small.normal", "3"]]);
+  let full = true;
+  const setItem = vi.fn((key: string, value: string) => {
+    if (full) throw new Error("quota");
+    values.set(key, value);
+  });
+  vi.stubGlobal("localStorage", { getItem: (key: string) => values.get(key) ?? null, setItem });
+  const records = createRecords();
+  records.record("small", 8);
+  records.record("medium", 7);
+  expect(records.pendingCount).toBe(2);
+  values.clear();
+  full = false;
+  setItem.mockClear();
+  expect(records.revisit("small")).toBe(0);
+  expect(records.revisit("medium")).toBe(7);
+  expect(records.pendingCount).toBe(1);
+  expect(setItem).not.toHaveBeenCalled();
+  records.retryAll("medium");
+  expect(setItem.mock.calls).toEqual([["snake.bestScore.medium.normal", "7"]]);
+});

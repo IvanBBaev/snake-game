@@ -452,7 +452,12 @@ function main(): void {
     if (comparison?.open && comparisonDay !== id) showComparison();
   }
   window.addEventListener("focus", refreshDays);
-  window.addEventListener("pageshow", refreshDays);
+  window.addEventListener("pageshow", (event) => {
+    refreshDays();
+    if (!event.persisted) return;
+    showPrevious();
+    showBest(records.revisit(boardSize.id, daily?.id));
+  });
   daySelect?.addEventListener("focus", refreshDays);
   daySelect?.addEventListener("change", () => {
     if (!daily) return;

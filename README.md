@@ -55,6 +55,8 @@ npm test         # run the Vitest suite
 - Changing **Board** or **Speed** starts a fresh game. The **Best** score belongs
   to that combination. Each speed gets faster every five points.
   A higher best on the same board updates in other open tabs, even while paused.
+  Returning with Back or Forward also refreshes visited boards, including
+  records removed while the page was suspended. Your run stays paused.
 - Choose one of six **skins**. The browser remembers the settings and best scores
   locally. An older score without a board or speed appears separately
   in Standard mode. Updating or clearing it in an older tab also updates
