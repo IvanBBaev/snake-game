@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRun, formatDuration } from "../src/run";
+import { createRun, createRunComparison, formatDuration } from "../src/run";
 import { SPEEDS, tickInterval } from "../src/records";
 
 describe("run pause", () => {
@@ -100,6 +100,23 @@ describe("run summary", () => {
     expect(run.summary?.activeMs).toBe(720);
   });
 
+  it("compares identical finishes consistently across fractional and whole frame times", () => {
+    const compare = createRunComparison();
+    const run = createRun({ random: () => 0 });
+    for (const start of [0.09, 2000]) {
+      run.resumeOrRestart();
+      run.frame(start, 120);
+      for (let i = 0; i <= 8; i++) run.frame(Math.floor(start) + 250 + 120 * i, 120);
+      expect(run.review()?.atMs).toBe(1200);
+      expect(run.elapsedMs).toBe(1200);
+      expect(formatDuration(run.elapsedMs)).toBe("0:01.2");
+      const summary = run.summary;
+      if (!summary) throw new Error("Expected the tenth move to hit the wall");
+      const change = compare(summary, "medium", "normal");
+      if (start === 2000) expect(change).toContain("0 food, 0 s");
+    }
+  });
+
   it("formats subsecond rounds and long sessions without wrapping minutes", () => {
     expect(formatDuration(90)).toBe("0:00.0");
     expect(formatDuration(735)).toBe("0:00.7");
@@ -191,5 +208,29 @@ describe("finished run review", () => {
     expect(run.state).toBe(won);
     run.changeBoard({ width: 2, height: 1, initialSnakeLength: 2 });
     expect(run.review()).toBeUndefined();
+  });
+});
+
+describe("consecutive finish comparison", () => {
+  it("compares visible time and food on the same size and speed only", () => {
+    const finish = createRunComparison();
+    const first = { food: 1, activeMs: 1299 };
+    expect(finish(first, "small", "normal")).toBe("");
+    first.food = 99;
+    expect(finish({ food: 3, activeMs: 1301 }, "small", "normal")).toContain("+2 food, +0.1 s");
+    expect(finish({ food: 1, activeMs: 199 }, "small", "normal")).toContain("-2 food, -1.2 s");
+    expect(finish(first, "medium", "normal")).toBe("");
+    expect(finish(first, "medium", "fast")).toBe("");
+    expect(createRunComparison()(first, "medium", "fast")).toBe("");
+  });
+
+  it("isolates daily dates even when the standard settings are identical", () => {
+    const finish = createRunComparison();
+    const sample = { food: 1, activeMs: 1200 };
+    expect(finish(sample, "small", "normal")).toBe("");
+    expect(finish(sample, "small", "normal", "2026-01-02")).toBe("");
+    expect(finish(sample, "large", "fast", "2026-01-02")).toContain("0 food, 0 s");
+    expect(finish(sample, "large", "fast", "2026-01-03")).toBe("");
+    expect(finish(sample, "large", "fast")).toBe("");
   });
 });

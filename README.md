@@ -96,6 +96,11 @@ Press **Escape** on the slider or choose **Back to result**
 to see the final board. The score and food sequence stay unchanged.
 The review stays in this tab until you restart, change boards or reload.
 
+After two consecutive finishes at the same size and speed, the summary also
+shows the change in food and survival time. Daily runs compare only with the
+same date. A pause or abandoned run does not count as a finish. Only the last
+result is kept for comparison in this tab. Reloading clears it.
+
 ## Daily board
 
 Choose **Daily** to play the same 20×20 board at normal speed for your local calendar day.

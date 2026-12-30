@@ -37,6 +37,8 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
 
   function pause(): void {
     if (state.status !== "playing") return;
+    // Keep the partial foreground interval even though resume starts a fresh tick.
+    activeMs += elapsed;
     state = { ...state, status: "paused" };
     resetClock();
   }
@@ -47,7 +49,7 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
     },
 
     get elapsedMs() {
-      return activeMs;
+      return activeMs + elapsed;
     },
 
     get summary() {
@@ -97,17 +99,19 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
       const delta = last === undefined ? 0 : now - last;
       // A focused window can also stop receiving frames during system sleep.
       if (delta >= pauseAfterMs) return pause();
-      activeMs += delta;
       elapsed += delta;
       last = now;
       while (elapsed >= interval && state.status === "playing") {
         elapsed -= interval;
+        // Frame timestamps may be fractional. Count completed steps directly so
+        // identical finishes cannot straddle a displayed tenth of a second.
+        activeMs += interval;
         const before = state;
         state = tick(state);
         const ate = before.score !== state.score;
         recent[moves % REVIEW_LIMIT] = {
           before,
-          atMs: activeMs - elapsed,
+          atMs: activeMs,
           outcome: state.status === "won" ? "won" : state.status === "gameover" ? "collision" : ate ? "ate" : "moved",
         };
         moves++;
@@ -119,7 +123,7 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
         }
       }
       // A late frame may span the finish. Stop the clock at the last simulated tick.
-      if (state.status !== "playing") activeMs -= elapsed;
+      if (state.status !== "playing") elapsed = 0;
     },
   };
 }
@@ -129,4 +133,20 @@ export function formatDuration(ms: number): string {
   const minutes = Math.floor(tenths / 600);
   const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, "0");
   return `${minutes}:${seconds}.${tenths % 10}`;
+}
+
+/** Compare consecutive finishes in this tab without retaining layouts or inputs. */
+export function createRunComparison() {
+  let previous: { board: string; food: number; activeMs: number } | undefined;
+  return (result: { food: number; activeMs: number }, size: string, speed: string, day?: string): string => {
+    const board = day ? "daily/" + day : "standard/" + size + "/" + speed;
+    const prior = previous;
+    previous = { board, food: result.food, activeMs: result.activeMs };
+    if (prior?.board !== board) return "";
+    // Compute the difference between the displayed tenths, avoiding hidden fractions.
+    const food = result.food - prior.food;
+    const tenths = Math.floor(result.activeMs / 100) - Math.floor(prior.activeMs / 100);
+    const delta = (value: number) => value > 0 ? "+" + value : String(value);
+    return ` · Change from previous finish: ${delta(food)} food, ${delta(tenths / 10)} s`;
+  };
 }

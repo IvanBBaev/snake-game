@@ -1,7 +1,7 @@
 import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
 import { dailyBoard, recentBoards } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
-import { createRun, formatDuration } from "./run";
+import { createRun, createRunComparison, formatDuration } from "./run";
 import { createMoveReview, describeMove } from "./review";
 import { attachSwipes } from "./swipe";
 import { attachInput, attachTurnButtons, preventHeldActivation } from "./input";
@@ -98,6 +98,8 @@ function main(): void {
   const startOver = document.getElementById("startOver");
   const hint = document.getElementById("hint");
   const report = document.getElementById("runSummary");
+  const compareFinish = createRunComparison();
+  let priorResult = "";
   const defaultHint = hint?.textContent ?? "";
 
   let days: ReturnType<typeof recentBoards> = [];
@@ -293,7 +295,7 @@ function main(): void {
         const outcome = summary.won ? "Board cleared"
           : final ? "Game over · " + describeMove(final.before, final.outcome) : "Game over";
         report.hidden = false;
-        report.textContent = `${outcome} · Food collected: ${summary.food} · Survival time: ${formatDuration(summary.activeMs)}`;
+        report.textContent = `${outcome} · Food collected: ${summary.food} · Survival time: ${formatDuration(summary.activeMs)}${priorResult}`;
       } else if (state.status === "paused" && boardAvailable) {
         report.hidden = false;
         report.textContent = `Food collected: ${state.score} · Survival time: ${formatDuration(run.elapsedMs)} · ${intervalFor(state.score)} ms per move`;
@@ -352,6 +354,11 @@ function main(): void {
     if (!ensureActive()) return;
     const before = run.state;
     run.frame(now, intervalFor);
+    // Compare once per finish. A restored display may repaint it many times.
+    const result = run.summary;
+    if (result) {
+      priorResult = compareFinish(result, boardSize.id, records.speed.id, daily?.id);
+    }
     // Between steps the board is identical. Keep measuring time without
     // repainting all the cells at the display refresh rate.
     if (before === run.state) scheduleFrame();

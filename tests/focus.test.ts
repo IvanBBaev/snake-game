@@ -962,6 +962,7 @@ it("pauses on screen rotation, discards the old gesture and waits for a new acti
 });
 
 it("reviews a completed run without replaying it, changing records or losing the selected move", async () => {
+  vi.stubGlobal("Math", Object.assign(Object.create(Math), { random: () => 0 }));
   const page = new EventTarget();
   const element = () => Object.assign(new EventTarget(), {
     hidden: true, disabled: false, value: "", min: "", max: "", textContent: "",
@@ -1033,4 +1034,11 @@ it("reviews a completed run without replaying it, changing records or losing the
   expect(ui.reviewMoves.hidden).toBe(true);
   expect(latest().status).toBe("playing");
   expect(frames).toHaveLength(4);
+  expect(summary).not.toContain("previous finish");
+  frames[3](2000);
+  frames[4](2600);
+  frames[5](3200);
+  expect(latest().status).toBe("gameover");
+  expect(ui.runSummary.textContent).toBe(summary + " · Change from previous finish: 0 food, 0 s");
+  expect(storage.setItem).not.toHaveBeenCalled();
 });
