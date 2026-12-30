@@ -33,6 +33,9 @@ npm test         # run the Vitest suite
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
   window pauses the run until you choose to continue.
+  If the browser loses the drawing surface, play also stops. Once the board
+  returns, resume explicitly from the same position. Between moves the game
+  keeps time without repainting the same board.
 - After a loss or a cleared board, review the food collected and survival time
   in minutes, seconds and tenths. The clock stops while the game is paused.
 - **Restart** with **Space** or **Enter** after game over.

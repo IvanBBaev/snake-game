@@ -90,6 +90,7 @@ function main(): void {
   if (!canvas) throw new Error("Canvas #game not found");
 
   const renderer = createRenderer(canvas);
+  let boardAvailable = true;
   const pauseButton = document.getElementById("pause");
   const resume = document.getElementById("resume") as HTMLButtonElement | null;
   const hint = document.getElementById("hint");
@@ -131,7 +132,7 @@ function main(): void {
       skin = getSkin(skinSelect.value);
       saveSkinId(skin.id);
       applySkinChrome(skin);
-      renderer.render(run.state, skin);
+      if (boardAvailable) renderer.render(run.state, skin);
       // Return focus to the game so arrow keys keep working.
       skinSelect.blur();
     });
@@ -212,12 +213,19 @@ function main(): void {
     if (pauseButton) pauseButton.hidden = !playing;
     if (resume) {
       resume.hidden = playing;
+      resume.disabled = !boardAvailable;
       if (!resume.hidden) resume.textContent = paused ? "Resume" : "Restart";
     }
-    const message = paused ? "Paused. Press Space or Enter to resume." : defaultHint;
+    const message = !boardAvailable
+      ? "The board is unavailable. Waiting for the display to recover."
+      : paused ? "Paused. Press Space or Enter to resume." : defaultHint;
     if (hint && hint.textContent !== message) hint.textContent = message;
-    renderer.render(state, skin);
-    if (playing && nextFrame === undefined) {
+    if (boardAvailable) renderer.render(state, skin);
+    scheduleFrame();
+  }
+
+  function scheduleFrame(): void {
+    if (boardAvailable && run.state.status === "playing" && nextFrame === undefined) {
       nextFrame = requestAnimationFrame(frame);
     }
   }
@@ -228,8 +236,13 @@ function main(): void {
 
   function frame(now: number): void {
     nextFrame = undefined;
+    if (!boardAvailable || run.state.status !== "playing") return;
+    const before = run.state;
     run.frame(now, intervalFor);
-    draw();
+    // Between steps the board is identical. Keep measuring time without
+    // repainting all the cells at the display refresh rate.
+    if (before === run.state) scheduleFrame();
+    else draw();
   }
 
   function pause(): void {
@@ -241,7 +254,7 @@ function main(): void {
   }
 
   function resumeOrRestart(): void {
-    if (document.hidden || !document.hasFocus() || run.state.status === "playing") return;
+    if (!boardAvailable || document.hidden || !document.hasFocus() || run.state.status === "playing") return;
     run.resumeOrRestart();
     draw();
   }
@@ -255,6 +268,19 @@ function main(): void {
     const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
     if (best !== undefined) showBest(best);
     else if (event.key?.startsWith("snake.bestScore.")) showComparison();
+  });
+  canvas.addEventListener("contextlost", () => {
+    if (!boardAvailable) return;
+    boardAvailable = false;
+    // Leave default restoration enabled. Keep the run in memory, even
+    // when the canvas was already paused or displaying a final score.
+    if (run.state.status === "playing") pause();
+    else draw();
+  });
+  canvas.addEventListener("contextrestored", () => {
+    if (boardAvailable) return;
+    boardAvailable = true;
+    draw();
   });
   window.addEventListener("blur", pause);
   window.addEventListener("pagehide", pause);
@@ -276,6 +302,7 @@ function main(): void {
     shownScore = -1;
     cancelSwipe();
     run.changeBoard(daily?.create ?? configFor(boardSize));
+    if (!boardAvailable) run.pause();
     draw();
   }
 

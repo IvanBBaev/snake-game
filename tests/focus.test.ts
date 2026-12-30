@@ -1,11 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { attachTurnButtons } from "../src/input";
 
+const render = vi.hoisted(() => vi.fn());
 vi.mock("../src/renderer", () => ({
-  createRenderer: () => ({ render: vi.fn() }),
+  createRenderer: () => ({ render }),
 }));
 
 afterEach(() => {
+  render.mockClear();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -249,4 +251,63 @@ it("compares inactive boards without restarting and leaves native summary activa
   comparison.dispatchEvent(new Event("toggle"));
   expect(schedule).toHaveBeenCalledTimes(1);
   expect(write).not.toHaveBeenCalled();
+});
+
+it("pauses through a lost drawing surface and repaints the same board only when restored", async () => {
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
+  const button = Object.assign(new EventTarget(), { hidden: true, disabled: false });
+  const hint = { textContent: "Controls" };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => {
+      if (id === "game") return canvas;
+      if (id === "resume") return button;
+      if (id === "hint") return hint;
+      return null;
+    },
+  });
+  const frames: FrameRequestCallback[] = [];
+  const schedule = vi.fn((callback: FrameRequestCallback) => frames.push(callback));
+  const cancel = vi.fn();
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", schedule);
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+
+  await import("../src/main");
+  expect(render).toHaveBeenCalledOnce();
+  frames[0](0);
+  frames[1](40);
+  frames[2](80);
+  expect(render).toHaveBeenCalledOnce();
+  frames[3](160);
+  expect(render).toHaveBeenCalledTimes(2);
+  const position = render.mock.calls[1][0].snake;
+  const lost = new Event("contextlost", { cancelable: true });
+  canvas.dispatchEvent(lost);
+  expect(lost.defaultPrevented).toBe(false);
+  canvas.dispatchEvent(new Event("contextlost"));
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(button.disabled).toBe(true);
+  expect(hint.textContent).toMatch(/unavailable/);
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "Enter" }));
+  button.dispatchEvent(new Event("click"));
+  frames[4](60_000);
+  expect(render).toHaveBeenCalledTimes(2);
+  expect(frames).toHaveLength(5);
+
+  canvas.dispatchEvent(new Event("contextrestored"));
+  expect(render).toHaveBeenCalledTimes(3);
+  expect(render.mock.calls[2][0]).toMatchObject({ status: "paused", snake: position });
+  expect(button.disabled).toBe(false);
+  expect(hint.textContent).toMatch(/resume/);
+  expect(frames).toHaveLength(5);
+  button.dispatchEvent(new Event("click"));
+  expect(frames).toHaveLength(6);
+  frames[5](120_000);
+  expect(render.mock.calls[3][0]).toMatchObject({ status: "playing", snake: position });
+  expect(render).toHaveBeenCalledTimes(4);
 });
