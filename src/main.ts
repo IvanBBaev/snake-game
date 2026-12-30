@@ -156,8 +156,7 @@ function main(): void {
   const dailyCells = new Map<string, Element>();
   const dayChoices = new Map<string, HTMLButtonElement>();
   const standardCells = new Map<string, HTMLButtonElement[]>();
-  function showComparison(): void {
-    if (!comparison?.open) return;
+  function renderComparison(): void {
     function row(name: string, values: string[], header = false): HTMLTableRowElement {
       const tr = document.createElement("tr");
       const label = document.createElement("th");
@@ -251,10 +250,16 @@ function main(): void {
   comparison?.addEventListener("toggle", () => {
     if (!comparison?.open) return;
     pause();
-    showComparison();
+    showScores();
   });
 
-  function showPending(): void {
+  function showScores(): void {
+    // The table may be the first reader to notice another tab's changes.
+    // Render it before the retry count and the current board's best.
+    if (comparison?.open) renderComparison();
+    const best = records.cachedBest(boardSize.id, daily?.id);
+    // A clear in another tab removes the record, not this run's score.
+    if (bestEl) bestEl.textContent = String(Math.max(best, run.state.score));
     const count = records.pendingCount;
     if (unsaved) unsaved.hidden = count === 0;
     const message = document.getElementById("pendingScores");
@@ -265,16 +270,10 @@ function main(): void {
     }
   }
 
-  function showBest(best: number): void {
-    // A clear in another tab removes the record, not this run's score.
-    if (bestEl) bestEl.textContent = String(Math.max(best, run.state.score));
-    showPending();
-    showComparison();
-  }
-
   document.getElementById("retryRecord")?.addEventListener("click", () => {
     if (!records.pendingCount) return;
-    showBest(records.retryAll(boardSize.id, daily?.id));
+    records.retryAll(boardSize.id, daily?.id);
+    showScores();
     if (unsaved?.hidden) {
       const target = run.state.status === "playing" ? canvas : resume;
       target?.focus({ preventScroll: true });
@@ -286,7 +285,8 @@ function main(): void {
     if (state.score !== shownScore) {
       shownScore = state.score;
       if (scoreEl) scoreEl.textContent = String(state.score);
-      showBest(records.record(boardSize.id, state.score, daily?.id));
+      records.record(boardSize.id, state.score, daily?.id);
+      showScores();
     }
     if (report) {
       const summary = run.summary;
@@ -390,17 +390,13 @@ function main(): void {
     // belongs to a particular size, speed or daily board.
     if (event.key === null || event.key === "snake.bestScore") showPrevious();
     const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
-    if (best !== undefined) showBest(best);
-    else if (event.key?.startsWith("snake.bestScore.")) {
-      showPending();
-      showComparison();
-    }
+    if (best !== undefined || event.key?.startsWith("snake.bestScore.")) showScores();
   });
   canvas.addEventListener("contextlost", () => {
     if (!boardAvailable) return;
     boardAvailable = false;
     syncBoardSelectors();
-    showComparison();
+    showScores();
     // Leave default restoration enabled. Keep the run in memory, even
     // when the canvas was already paused or displaying a final score.
     if (run.state.status === "playing") pause();
@@ -410,7 +406,7 @@ function main(): void {
     if (boardAvailable) return;
     boardAvailable = true;
     syncBoardSelectors();
-    showComparison();
+    showScores();
     draw();
   });
   window.addEventListener("blur", pause);
@@ -501,14 +497,15 @@ function main(): void {
       days = recentBoards(today);
       showDay();
     }
-    if (comparison?.open && comparisonDay !== id) showComparison();
+    if (comparison?.open && comparisonDay !== id) showScores();
   }
   window.addEventListener("focus", refreshDays);
   window.addEventListener("pageshow", (event) => {
     refreshDays();
     if (!event.persisted) return;
     showPrevious();
-    showBest(records.revisit(boardSize.id, daily?.id));
+    records.revisit(boardSize.id, daily?.id);
+    showScores();
   });
   daySelect?.addEventListener("focus", refreshDays);
   daySelect?.addEventListener("change", () => {
@@ -580,7 +577,7 @@ function main(): void {
     const selected = week.find((board) => board.id === id);
     if (!selected) {
       comparisonHeading?.focus();
-      showComparison();
+      showScores();
       return;
     }
     comparison.open = false;

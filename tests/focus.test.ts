@@ -266,7 +266,12 @@ it("compares inactive boards without restarting and leaves native summary activa
     standardScores: { replaceChildren: vi.fn() },
     dailyScores: { replaceChildren: vi.fn() },
   };
-  const ui = { ...tables, game: canvas, scores: comparison, mode, dailyDate, resume };
+  const ui = {
+    ...tables, game: canvas, scores: comparison, mode, dailyDate, resume,
+    best: { textContent: "" },
+    unsavedRecord: { hidden: true },
+    pendingScores: { textContent: "" },
+  };
   type Cell = EventTarget & {
     tag: string; scope?: string; textContent?: string; children: Cell[]; disabled?: boolean;
     focus(): void;
@@ -302,8 +307,10 @@ it("compares inactive boards without restarting and leaves native summary activa
   vi.stubGlobal("cancelAnimationFrame", cancel);
   await import("../src/main");
   expect(tables.standardScores.replaceChildren).not.toHaveBeenCalled();
+  scores.set("snake.bestScore.medium.normal", "7");
   comparison.open = true;
   comparison.dispatchEvent(new Event("toggle"));
+  expect(ui.best.textContent).toBe("7");
   expect(cancel).toHaveBeenCalledWith(7);
   const header = tables.standardHeading.replaceChildren.mock.calls[0][0] as Cell;
   expect(header.children.map((cell) => cell.textContent)).toEqual(["Board", "Relaxed", "Normal", "Fast"]);
@@ -314,6 +321,17 @@ it("compares inactive boards without restarting and leaves native summary activa
   const standard = (size: number, speed: number) => rows()[size].children[speed + 1].children[0];
   const smallFast = standard(0, 2);
   expect(smallFast.textContent).toBe("4");
+  // The comparison can read a lower value before a storage event arrives.
+  scores.set("snake.bestScore.small.fast", "2");
+  comparison.dispatchEvent(new Event("toggle"));
+  expect(smallFast.textContent).toBe("4 (tab only)");
+  expect(ui.unsavedRecord.hidden).toBe(false);
+  expect(ui.pendingScores.textContent).toMatch(/^1 best score /);
+  scores.set("snake.bestScore.small.fast", "6");
+  comparison.dispatchEvent(new Event("toggle"));
+  expect(smallFast.textContent).toBe("6");
+  expect(ui.unsavedRecord.hidden).toBe(true);
+  expect(write).not.toHaveBeenCalled();
   expect(standard(1, 1).disabled).toBe(true);
   standard(1, 1).dispatchEvent(new Event("click"));
   expect(comparison.open).toBe(true);

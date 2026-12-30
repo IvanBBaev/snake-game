@@ -51,17 +51,12 @@ export function createRecords() {
       : `snake.bestScore.${boardId}.${speedId}`;
   }
 
-  // Opening the comparison must not change speed or retry pending writes.
+  // The comparison may see a changed score before the storage event. Reconcile
+  // it without changing speed or writing, just as on a back/forward visit.
   function display(key: string): string {
-    const saved = read(key);
-    if (saved === null && persistedKeys.has(key)) return "—";
-    // The table may see another tab's first save before its event arrives.
-    if (saved != null && pending.has(key)) persistedKeys.add(key);
-    const persisted = scoreOf(saved);
-    const score = Math.max(persisted, scores.get(key) ?? 0);
-    if (!score) return saved === undefined ? "Unavailable" : "—";
-    const tabOnly = score > persisted && (pending.has(key) || saved != null);
-    return String(score) + (tabOnly ? " (tab only)" : "");
+    const { best, unavailable } = observe(key);
+    if (!best) return unavailable ? "Unavailable" : "—";
+    return String(best) + (pending.has(key) ? " (tab only)" : "");
   }
 
   function forget(key: string): void {
@@ -77,7 +72,7 @@ export function createRecords() {
     return saved;
   }
 
-  function observe(key: string, value?: string | null): number {
+  function observe(key: string, value?: string | null) {
     if (value === null) forget(key);
     const saved = readRecord(key);
     // A write event proves the key existed even if the current read failed.
@@ -90,8 +85,9 @@ export function createRecords() {
     const best = Math.max(scores.get(key) ?? 0, notified, stored);
     if (stored >= best) pending.delete(key);
     else if (saved != null) pending.add(key);
-    scores.set(key, best);
-    return best;
+    // Do not retain a new empty key for every day shown in the table.
+    if (best || scores.has(key)) scores.set(key, best);
+    return { best, unavailable: saved === undefined };
   }
 
   function recordScore(key: string, score: number): number {
@@ -121,6 +117,9 @@ export function createRecords() {
     },
     dailyBest(day: string): string {
       return display(scoreKey("", day));
+    },
+    cachedBest(boardId: string, dailyId?: string): number {
+      return scores.get(scoreKey(boardId, dailyId)) ?? 0;
     },
     get speed() {
       return speed;
@@ -157,7 +156,7 @@ export function createRecords() {
       for (const key of [...scores.keys()]) {
         if (key !== current) observe(key);
       }
-      return observe(current);
+      return observe(current).best;
     },
     // Never echo a storage event back to storage or change this tab's speed.
     refresh(
@@ -175,7 +174,7 @@ export function createRecords() {
         return undefined;
       }
       const changed = key ?? current;
-      const best = observe(changed, value);
+      const { best } = observe(changed, value);
       return changed === current ? best : undefined;
     },
   };

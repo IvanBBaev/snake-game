@@ -424,3 +424,55 @@ it("keeps a failed repair pending until a confirmed higher score arrives", () =>
   expect(records.pendingCount).toBe(0);
   expect(save).toHaveBeenCalledTimes(1);
 });
+
+it("offers a retry for an inactive record the table sees drop before its event", () => {
+  const values = storage();
+  const key = "snake.bestScore.small.fast";
+  const records = createRecords();
+  values.set(key, "12");
+  expect(records.compare("small")[2]).toBe("12");
+  expect(records.pendingCount).toBe(0);
+  values.set(key, "4");
+  expect(records.compare("small")[2]).toBe("12 (tab only)");
+  expect(records.pendingCount).toBe(1);
+  expect(values.get(key)).toBe("4");
+  expect(records.speed.id).toBe("normal");
+  records.retryAll("medium");
+  expect(records.pendingCount).toBe(0);
+  expect([...values]).toEqual([[key, "12"]]);
+});
+
+it("discards a removed daily record before another tab recreates the key", () => {
+  const values = storage();
+  const records = createRecords();
+  const day = "2026-03-19";
+  const key = "snake.bestScore.daily." + day;
+  records.record("medium", 11, day);
+  values.set(key, "3");
+  records.refresh("medium", undefined, key, "3");
+  expect(records.pendingCount).toBe(1);
+  values.delete(key);
+  expect(records.dailyBest(day)).toBe("—");
+  expect(records.pendingCount).toBe(0);
+  values.set(key, "2");
+  expect(records.retryAll("medium", day)).toBe(2);
+  expect(values.get(key)).toBe("2");
+});
+
+it("a confirmed higher score seen by the table supersedes a failed save", () => {
+  const key = "snake.bestScore.medium.normal";
+  const getItem = vi.fn((): string | null => null);
+  const setItem = vi.fn(() => { throw new Error("quota"); });
+  vi.stubGlobal("localStorage", { getItem, setItem });
+  const records = createRecords();
+  records.record("medium", 8);
+  expect(records.pendingCount).toBe(1);
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => name === key ? "10" : null,
+    setItem,
+  });
+  expect(records.compare("medium")[1]).toBe("10");
+  expect(records.cachedBest("medium")).toBe(10);
+  expect(records.pendingCount).toBe(0);
+  expect(setItem).toHaveBeenCalledOnce();
+});
