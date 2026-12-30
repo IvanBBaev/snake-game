@@ -65,10 +65,10 @@ export function attachSwipes(
   const abort = (event: PointerEvent) => {
     if (event.pointerId === start?.id) cancel();
   };
-  // A mouse reports a second button through pointermove, not another
-  // pointerdown. Only an uninterrupted primary drag counts as a swipe.
+  // Mouse and pen button chords arrive as pointermove. A held barrel
+  // button can even keep a pen pointer active after its tip lifts.
   canvas.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse" && event.buttons !== 1) abort(event);
+    if ((event.pointerType === "mouse" || event.pointerType === "pen") && event.buttons !== 1) abort(event);
   });
   canvas.addEventListener("pointerleave", (event) => {
     if (!start?.captured) abort(event);

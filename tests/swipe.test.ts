@@ -99,6 +99,26 @@ describe("swipes", () => {
     expect(move).toHaveBeenCalledWith("right");
   });
 
+  it("does not join separate pen strokes while the barrel button holds the pointer active", () => {
+    const { send, move } = setup();
+    const pen = (type: string, y: number, button: number, buttons: number) =>
+      send(type, 0, y, 1, { pointerType: "pen", button, buttons });
+
+    pen("pointerdown", 10, 0, 1);
+    pen("pointermove", 12, 2, 3);
+    pen("pointermove", 12, 0, 2); // Lift the tip with the barrel button still down.
+    pen("pointermove", 80, 0, 3);
+    pen("pointermove", 80, 2, 1);
+    pen("pointerup", 82, 0, 0);
+    expect(move).not.toHaveBeenCalled();
+
+    pen("pointerdown", 80, 0, 1);
+    pen("pointermove", 60, -1, 1);
+    pen("pointerup", 40, 0, 0);
+    expect(move).toHaveBeenCalledOnce();
+    expect(move).toHaveBeenCalledWith("up");
+  });
+
   it("allows on-board swipes when capture fails and discards a pointer that left the board", () => {
     const { send, capture, move } = setup();
     capture.mockImplementation(() => { throw new Error("pointer no longer active"); });
