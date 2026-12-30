@@ -158,7 +158,7 @@ function main(): void {
   const dailyCells = new Map<string, Element>();
   const dayChoices = new Map<string, HTMLButtonElement>();
   const standardCells = new Map<string, HTMLButtonElement[]>();
-  function renderComparison(): void {
+  function renderComparison(week = recentBoards(new Date())): void {
     function row(name: string, values: string[], header = false): HTMLTableRowElement {
       const tr = document.createElement("tr");
       const label = document.createElement("th");
@@ -203,7 +203,6 @@ function main(): void {
         button.setAttribute("aria-label", `${current ? "Current" : "Choose"} ${size.name}, ${speed.name}. ${best}`);
       });
     }
-    const week = recentBoards(new Date());
     // Other tabs can update a score while a player is using a row button.
     // Keep the existing buttons, including focus, until the available days change.
     if (comparisonDay === week[0].id && comparisonBoard === daily?.id) {
@@ -255,10 +254,10 @@ function main(): void {
     showScores();
   });
 
-  function showScores(afterRetry = false): void {
+  function showScores(afterRetry = false, week?: ReturnType<typeof recentBoards>): void {
     // The table may be the first reader to notice another tab's changes.
     // Render it before the retry count and the current board's best.
-    if (comparison?.open) renderComparison();
+    if (comparison?.open) renderComparison(week);
     const best = records.cachedBest(boardSize.id, daily?.id);
     // A clear in another tab removes the record, not this run's score.
     if (bestEl) bestEl.textContent = String(Math.max(best, run.state.score));
@@ -397,8 +396,13 @@ function main(): void {
     // Older tabs can still update the original, unscoped score. It never
     // belongs to a particular size, speed or daily board.
     if (event.key === null || event.key === "snake.bestScore") showPrevious();
-    const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
-    if (best !== undefined || event.key?.startsWith("snake.bestScore.")) showScores();
+    // A storage event can arrive before the first toggle or midnight refresh.
+    // Reconcile and render the same local dates, independent of the old rows.
+    const week = comparison?.open ? recentBoards(new Date()) : undefined;
+    const best = records.refresh(
+      boardSize.id, daily?.id, event.key, event.newValue, week?.map(({ id }) => id),
+    );
+    if (best !== undefined || event.key?.startsWith("snake.bestScore.")) showScores(false, week);
   });
   canvas.addEventListener("contextlost", () => {
     if (!boardAvailable) return;

@@ -370,9 +370,16 @@ it("compares inactive boards without restarting and leaves native summary activa
   expect(write).not.toHaveBeenCalled();
   expect(resume.focus).not.toHaveBeenCalled();
   doc.hidden = false;
+  // A higher first daily score can arrive after a lower write has already landed.
+  scores.set("snake.bestScore.daily.2026-12-31", "3");
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.daily.2026-12-31", newValue: "12" }));
+  expect(week()[1].children[1].textContent).toBe("12 (tab only)");
+  expect(ui.unsavedRecord.hidden).toBe(false);
+  expect(write).not.toHaveBeenCalled();
   scores.set("snake.bestScore.daily.2026-12-31", "14");
   page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.daily.2026-12-31", newValue: "14" }));
   expect(week()[1].children[1].textContent).toBe("14");
+  expect(ui.unsavedRecord.hidden).toBe(true);
   expect(choose(1)).toBe(chosen);
   scores.set("snake.bestScore.small.fast", "9");
   page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.small.fast", newValue: "9" }));
@@ -417,6 +424,32 @@ it("compares inactive boards without restarting and leaves native summary activa
   expect(smallFast.disabled).toBe(true);
   expect(smallFast.textContent).toBe("9 · Current");
   expect(standard(1, 1).disabled).toBe(false);
+
+  // The new day's first score arrives before any other midnight refresh.
+  vi.setSystemTime(new Date(2027, 0, 3, 0, 1));
+  const todayKey = "snake.bestScore.daily.2027-01-03";
+  scores.set(todayKey, "3");
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: todayKey, newValue: "12" }));
+  expect(week()[0].children[0].textContent).toBe("2027-01-03");
+  expect(week()[0].children[1].textContent).toBe("12 (tab only)");
+  expect(week()[1].children[1].textContent).toBe("—");
+  expect(week()[3].children[1].textContent).toBe("14");
+  expect(ui.best.textContent).toBe("9");
+  expect(ui.unsavedRecord.hidden).toBe(false);
+  scores.delete(todayKey);
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: todayKey, newValue: null }));
+  expect(week()[0].children[1].textContent).toBe("—");
+  expect(ui.unsavedRecord.hidden).toBe(true);
+
+  // Yesterday's last row is no longer eligible for a first score.
+  vi.setSystemTime(new Date(2027, 0, 4, 0, 1));
+  const oldKey = "snake.bestScore.daily.2026-12-28";
+  scores.set(oldKey, "2");
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: oldKey, newValue: "15" }));
+  expect(week()).toHaveLength(7);
+  expect(week()[6].children[0].textContent).toBe("2026-12-29");
+  expect(ui.unsavedRecord.hidden).toBe(true);
+  expect(write).toHaveBeenCalledTimes(2);
   summaryFocus.mockClear();
   const key = (target: EventTarget, code: string, extra = {}) => {
     const event = Object.assign(new Event("keydown", { cancelable: true }), { key: code, code, ...extra });

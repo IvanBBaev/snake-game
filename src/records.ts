@@ -1,3 +1,5 @@
+import { BOARD_SIZES } from "./boards";
+
 export const SPEEDS = [
   { id: "relaxed", name: "Relaxed", interval: 160 },
   { id: "normal", name: "Normal", interval: 120 },
@@ -168,6 +170,7 @@ export function createRecords() {
       dailyId: string | undefined,
       key: string | null,
       value: string | null,
+      comparisonDays?: Iterable<string>,
     ): number | undefined {
       const current = scoreKey(boardId, dailyId);
       if (key === null) {
@@ -175,7 +178,13 @@ export function createRecords() {
         pending.clear();
         persistedKeys.clear();
       } else if (key !== current && !scores.has(key)) {
-        return undefined;
+        // Empty comparison cells have no cache entry. A first score may
+        // already have been overwritten by a lower one before its event.
+        if (!comparisonDays || !scoreOf(value)) return undefined;
+        const standard = BOARD_SIZES.some((board) =>
+          SPEEDS.some((speed) => key === scoreKey(board.id, undefined, speed.id)),
+        );
+        if (!standard && ![...comparisonDays].some((day) => key === scoreKey("", day))) return undefined;
       }
       const changed = key ?? current;
       const { best } = observe(changed, value);

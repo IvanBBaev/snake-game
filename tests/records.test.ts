@@ -295,6 +295,36 @@ it("recovers a higher best overwritten by a racing tab on active and inactive bo
   expect(records.pendingCount).toBe(0);
 });
 
+it("keeps a racing first best for empty comparison cells without accepting unrelated keys", () => {
+  const values = storage();
+  const records = createRecords();
+  const days = ["2026-03-19", "2026-03-18"];
+  const standard = "snake.bestScore.small.fast";
+  const daily = "snake.bestScore.daily." + days[1];
+  const offscreen = "snake.bestScore.daily.2025-12-01";
+  expect(records.compare("small")[2]).toBe("—");
+  expect(records.dailyBest(days[1])).toBe("—");
+
+  // Two other tabs both observed an empty cell. The lower write landed last.
+  for (const key of [standard, daily, offscreen, "snake.bestScore.small.unknown", "snake.bestScore"]) {
+    values.set(key, "3");
+    records.refresh("medium", undefined, key, "12", days.values());
+    records.refresh("medium", undefined, key, "3", days.values());
+    expect(values.get(key)).toBe("3");
+  }
+  expect(records.compare("small")[2]).toBe("12 (tab only)");
+  expect(records.dailyBest(days[1])).toBe("12 (tab only)");
+  expect(records.pendingCount).toBe(2);
+
+  values.delete(daily);
+  records.refresh("medium", undefined, daily, null, days.values());
+  records.retryAll("medium");
+  expect(values.has(daily)).toBe(false);
+  expect(values.get(standard)).toBe("12");
+  expect(values.get(offscreen)).toBe("3");
+  expect(records.pendingCount).toBe(0);
+});
+
 it("respects a removal after a conflict, including an older delayed notification", () => {
   const values = storage();
   const records = createRecords();
