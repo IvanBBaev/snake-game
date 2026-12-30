@@ -145,6 +145,8 @@ function main(): void {
 
   const unsaved = document.getElementById("unsavedRecord");
   const comparison = document.getElementById("scores") as HTMLDetailsElement | null;
+  const comparisonHeading = comparison?.querySelector("summary") ?? null;
+  preventHeldActivation(comparisonHeading);
   let comparisonDay: string | undefined;
   let comparisonBoard: string | undefined;
   const dailyCells = new Map<string, Element>();
@@ -227,10 +229,19 @@ function main(): void {
       return tr;
     }));
     if (focusedDay) {
-      const target = dayChoices.get(focusedDay) ?? comparison.querySelector("summary");
+      const target = dayChoices.get(focusedDay) ?? comparisonHeading;
       target?.focus({ preventScroll: true });
     }
   }
+  comparison?.addEventListener("keydown", (event) => {
+    if (!comparison?.open || event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    // Closing before the queued toggle must still pause the original run.
+    pause();
+    comparison.open = false;
+    comparisonHeading?.focus();
+  });
   comparison?.addEventListener("toggle", () => {
     if (!comparison?.open) return;
     pause();
@@ -317,7 +328,9 @@ function main(): void {
   // Input and frames can both arrive before a pending blur or visibility event.
   function ensureActive(): boolean {
     if (!boardAvailable || run.state.status !== "playing") return false;
-    if (!document.hidden && document.hasFocus()) return true;
+    // A native details element can open between two frames. Its toggle
+    // notification may arrive after the next key or animation callback.
+    if (!comparison?.open && !document.hidden && document.hasFocus()) return true;
     pause();
     return false;
   }
@@ -343,6 +356,7 @@ function main(): void {
 
   function resumeOrRestart(): void {
     if (!boardAvailable || document.hidden || !document.hasFocus() || run.state.status === "playing") return;
+    if (comparison?.open) comparison.open = false;
     run.resumeOrRestart();
     draw();
   }
@@ -399,7 +413,7 @@ function main(): void {
     shownScore = -1;
     cancelSwipe();
     run.changeBoard(daily?.create ?? configFor(boardSize));
-    if (startPaused || !boardAvailable || document.hidden || !document.hasFocus()) run.pause();
+    if (startPaused || comparison?.open || !boardAvailable || document.hidden || !document.hasFocus()) run.pause();
     draw();
   }
 
@@ -518,7 +532,7 @@ function main(): void {
     const week = recentBoards(new Date());
     const selected = week.find((board) => board.id === id);
     if (!selected) {
-      comparison.querySelector("summary")?.focus();
+      comparisonHeading?.focus();
       showComparison();
       return;
     }

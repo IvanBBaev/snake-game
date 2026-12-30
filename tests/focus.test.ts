@@ -234,8 +234,9 @@ it("compares inactive boards without restarting and leaves native summary activa
   vi.setSystemTime(new Date(2026, 11, 31, 23, 55));
   const page = new EventTarget();
   const summaryFocus = vi.fn();
+  const summary = Object.assign(new EventTarget(), { focus: summaryFocus });
   const comparison = Object.assign(new EventTarget(), {
-    open: false, querySelector: () => ({ focus: summaryFocus }),
+    open: false, querySelector: () => summary,
   });
   const mode = Object.assign(new EventTarget(), { value: "", blur: vi.fn() });
   const resume = Object.assign(new EventTarget(), { hidden: true, focus: vi.fn() });
@@ -359,7 +360,21 @@ it("compares inactive boards without restarting and leaves native summary activa
   expect(smallFast.disabled).toBe(true);
   expect(smallFast.textContent).toBe("9 · Current");
   expect(standard(1, 1).disabled).toBe(false);
-  comparison.open = false;
+  summaryFocus.mockClear();
+  const key = (target: EventTarget, code: string, extra = {}) => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key: code, code, ...extra });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(key(summary, "Enter")).toBe(false);
+  expect(key(summary, "Enter", { repeat: true })).toBe(true);
+  expect(key(comparison, "Escape", { shiftKey: true })).toBe(false);
+  expect(key(comparison, "Escape", { isComposing: true })).toBe(false);
+  expect(comparison.open).toBe(true);
+  expect(key(comparison, "Escape")).toBe(true);
+  expect(comparison.open).toBe(false);
+  expect(summaryFocus).toHaveBeenCalledOnce();
+  expect(key(comparison, "Escape")).toBe(false);
   standard(1, 1).dispatchEvent(new Event("click"));
   expect(write).toHaveBeenCalledTimes(2);
   expect(schedule).toHaveBeenCalledTimes(1);
@@ -814,4 +829,43 @@ it("updates both records when a suspended page returns and leaves the board paus
   expect(resume.hidden).toBe(false);
   expect(schedule).toHaveBeenCalledTimes(1);
   expect(setItem).not.toHaveBeenCalled();
+});
+
+it("freezes the comparison before a delayed toggle and closes it only on an explicit return", async () => {
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
+  const heading = Object.assign(new EventTarget(), { focus: vi.fn() });
+  const scores = Object.assign(new EventTarget(), { open: false, querySelector: () => heading });
+  const resume = Object.assign(new EventTarget(), { hidden: true, focus: vi.fn() });
+  const ui = { game: canvas, scores, resume };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => frames.push(fn));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  await import("../src/main");
+  frames.shift()!(0);
+  const initial = render.mock.calls[0][0];
+  scores.open = true;
+  frames.shift()!(400);
+  expect(frames).toHaveLength(0);
+  expect(render.mock.calls.slice(-1)[0][0]).toEqual({ ...initial, status: "paused" });
+  expect(scores.open).toBe(true);
+  resume.dispatchEvent(new Event("click"));
+  expect(scores.open).toBe(false);
+  scores.dispatchEvent(new Event("toggle"));
+  expect(canvas.focus).toHaveBeenCalledOnce();
+  expect(frames).toHaveLength(1);
+  scores.open = true;
+  const escape = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" });
+  scores.dispatchEvent(escape);
+  expect(escape.defaultPrevented).toBe(true);
+  expect(heading.focus).toHaveBeenCalledOnce();
+  expect(scores.open).toBe(false);
+  expect(resume.hidden).toBe(false);
 });

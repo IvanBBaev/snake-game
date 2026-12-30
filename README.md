@@ -72,7 +72,8 @@ npm test         # run the Vitest suite
   you return to the tab, including in Standard mode. Keyboard focus follows
   the chosen date after midnight. If it leaves the list, focus returns to
   the comparison heading. Opening the tables pauses a live run.
-  Closing them leaves it paused until you resume. Choose a score in the
+  **Escape** closes the tables and returns to their heading with the run
+  paused. **Resume** closes them and continues play. Choose a score in the
   standard table to set that size and speed, or **Choose** in the daily
   table to open that date. Both replace the current run, focus **Resume**
   and wait for you to start. The current board is marked and cannot be
