@@ -2,6 +2,7 @@ import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
 import { dailyBoard, recentBoards } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun, formatDuration } from "./run";
+import { createMoveReview } from "./review";
 import { attachSwipes } from "./swipe";
 import { attachInput, attachTurnButtons, preventHeldActivation } from "./input";
 import { createRenderer } from "./renderer";
@@ -128,6 +129,7 @@ function main(): void {
   }
   showPrevious();
   let skin = getSkin(loadSkinId());
+  const review = createMoveReview(run, paintBoard);
 
   applySkinChrome(skin);
 
@@ -137,7 +139,7 @@ function main(): void {
       skin = getSkin(skinSelect.value);
       saveSkinId(skin.id);
       applySkinChrome(skin);
-      if (boardAvailable) renderer.render(run.state, skin);
+      paintBoard();
       // Return focus to the game so arrow keys keep working.
       skinSelect.blur();
     });
@@ -309,12 +311,18 @@ function main(): void {
       resume.disabled = !boardAvailable;
       if (!resume.hidden) resume.textContent = paused ? "Resume" : "Restart";
     }
+    paintBoard();
+    scheduleFrame();
+  }
+
+  function paintBoard(): void {
+    const snapshot = review(boardAvailable);
     const message = !boardAvailable
       ? "The board is unavailable. Waiting for the display to recover."
-      : paused ? "Paused. Press Space or Enter to resume." : defaultHint;
+      : snapshot ? "Drag the slider or use the arrow keys to review moves. Escape returns to the result."
+      : run.state.status === "paused" ? "Paused. Press Space or Enter to resume." : defaultHint;
     if (hint && hint.textContent !== message) hint.textContent = message;
-    if (boardAvailable) renderer.render(state, skin);
-    scheduleFrame();
+    if (boardAvailable) renderer.render(snapshot ?? run.state, skin);
   }
 
   function scheduleFrame(): void {

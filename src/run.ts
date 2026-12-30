@@ -1,8 +1,17 @@
 import { createGame, setDirection, tick } from "./game";
-import type { Direction, GameConfig } from "./types";
+import type { Direction, GameConfig, GameState } from "./types";
 
 // A factory restarts a seeded board at the beginning of its food sequence.
 type RunConfig = Partial<GameConfig> | (() => Partial<GameConfig>);
+
+// Snapshots share the immutable board just before each move. Keep a bounded
+// window even for a run that spends a long time circling an empty board.
+const REVIEW_LIMIT = 32;
+interface Step {
+  readonly before: GameState;
+  readonly atMs: number;
+  readonly outcome: "moved" | "ate" | "collision" | "won";
+}
 
 /** Run time counts only frames in the foreground. */
 export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
@@ -11,6 +20,15 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
   let last: number | undefined;
   let elapsed = 0;
   let activeMs = 0;
+  let moves = 0;
+  const recent: Step[] = [];
+
+  function restart(): void {
+    state = fresh();
+    activeMs = 0;
+    moves = 0;
+    recent.length = 0;
+  }
 
   function resetClock(): void {
     last = undefined;
@@ -37,6 +55,14 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
       return { food: state.score, activeMs, won: state.status === "won" };
     },
 
+    /** One-based move number. Inspecting a position never advances the food generator. */
+    review(move = moves) {
+      if (state.status !== "won" && state.status !== "gameover") return undefined;
+      const first = moves - recent.length + 1;
+      if (!Number.isInteger(move) || move < first || move > moves) return undefined;
+      return { ...recent[(move - 1) % REVIEW_LIMIT], move, first, last: moves };
+    },
+
     move(direction: Direction): void {
       state = setDirection(state, direction);
     },
@@ -48,8 +74,7 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
       if (state.status === "paused") {
         state = { ...state, status: "playing" };
       } else {
-        state = fresh();
-        activeMs = 0;
+        restart();
       }
       resetClock();
     },
@@ -57,8 +82,7 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
     changeBoard(next: RunConfig): void {
       const wasPaused = state.status === "paused";
       config = next;
-      state = fresh();
-      activeMs = 0;
+      restart();
       if (wasPaused && state.status === "playing") {
         state = { ...state, status: "paused" };
       }
@@ -78,11 +102,18 @@ export function createRun(config: RunConfig, pauseAfterMs = Infinity) {
       last = now;
       while (elapsed >= interval && state.status === "playing") {
         elapsed -= interval;
-        const previous = state.score;
+        const before = state;
         state = tick(state);
+        const ate = before.score !== state.score;
+        recent[moves % REVIEW_LIMIT] = {
+          before,
+          atMs: activeMs - elapsed,
+          outcome: state.status === "won" ? "won" : state.status === "gameover" ? "collision" : ate ? "ate" : "moved",
+        };
+        moves++;
         // A slow frame can cross a speed boundary. Charge the next step at
         // its new rate even when both steps are rendered together.
-        if (typeof cadence === "function" && previous !== state.score && state.status === "playing") {
+        if (typeof cadence === "function" && ate && state.status === "playing") {
           interval = cadence(state.score);
           if (!Number.isFinite(interval) || interval <= 0) break;
         }

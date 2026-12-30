@@ -143,3 +143,53 @@ describe("speed changes during a delayed frame", () => {
     expect(run.summary).toEqual({ won: true, food: 2, activeMs: 240 });
   });
 });
+
+describe("finished run review", () => {
+  it("keeps the most recent 32 moves in order and releases them on restart", () => {
+    const run = createRun({ width: 80, height: 1, initialSnakeLength: 3, random: () => 0 });
+    run.frame(0, 100);
+    run.frame(3900, 100);
+    expect(run.review()).toBeUndefined();
+    run.frame(4200, 100);
+    expect(run.review()).toMatchObject({ first: 9, last: 40, move: 40, atMs: 4000, outcome: "collision" });
+    for (const move of [0, 8, 41, NaN, 9.5]) expect(run.review(move)).toBeUndefined();
+    for (let move = 9; move <= 40; move++) {
+      const step = run.review(move)!;
+      expect(step.before.snake[0]).toEqual({ x: 39 + move, y: 0 });
+      expect(step.atMs).toBe(move * 100);
+    }
+    run.resumeOrRestart();
+    expect(run.review()).toBeUndefined();
+    run.move("up");
+    run.frame(5000, 100);
+    run.frame(5100, 100);
+    expect(run.review()).toMatchObject({ first: 1, last: 1, before: { nextDirection: "up" } });
+    expect(run.review(9)).toBeUndefined();
+  });
+
+  it("keeps food and time per step across a speed change without calling random on review", () => {
+    let calls = 0;
+    const run = createRun({ width: 5, height: 1, initialSnakeLength: 3, random: () => { calls++; return 0; } });
+    const cadence = (score: number) => score ? 90 : 120;
+    run.frame(0, cadence);
+    run.frame(50, cadence);
+    run.pause();
+    expect(run.review()).toBeUndefined();
+    run.resumeOrRestart();
+    run.frame(8000, cadence);
+    run.frame(8400, cadence);
+    const won = run.state;
+    const samples = calls;
+    expect(run.review(1)).toMatchObject({
+      atMs: 170, outcome: "ate", before: { score: 0, food: { x: 3, y: 0 } },
+    });
+    expect(run.review()).toMatchObject({
+      atMs: 260, outcome: "won", before: { score: 1, food: { x: 4, y: 0 } },
+    });
+    expect(run.summary).toEqual({ food: 2, activeMs: 260, won: true });
+    expect(calls).toBe(samples);
+    expect(run.state).toBe(won);
+    run.changeBoard({ width: 2, height: 1, initialSnakeLength: 2 });
+    expect(run.review()).toBeUndefined();
+  });
+});

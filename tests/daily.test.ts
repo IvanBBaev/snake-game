@@ -49,6 +49,33 @@ describe("local daily board", () => {
     expect(run.state.food).toEqual(start);
   });
 
+  it("matches the same daily route in a single frame and across separate review steps", () => {
+    const run = createRun(day.create);
+    const replay = createRun(day.create);
+    run.move("up");
+    replay.move("up");
+    run.frame(0, 120);
+    replay.frame(0, 120);
+    run.frame(2000, 120);
+    // Starting on row 10, ten moves reach the upper edge. The next one ends the run.
+    for (let move = 1; move <= 11; move++) replay.frame(move * 120, 120);
+    expect(run.review()).toMatchObject({ first: 1, last: 11, outcome: "collision" });
+    for (let move = 11; move >= 1; move--) {
+      const actual = run.review(move)!;
+      const expected = replay.review(move)!;
+      expect(actual.before.nextDirection).toBe("up");
+      expect(actual.before.snake[0]?.y).toBe(11 - move);
+      expect(actual.before.snake).toEqual(expected.before.snake);
+      expect(actual.before.food).toEqual(expected.before.food);
+      expect(actual.atMs).toBe(expected.atMs);
+      expect(actual.outcome).toBe(expected.outcome);
+    }
+    expect(run.summary).toEqual(replay.summary);
+    run.resumeOrRestart();
+    expect(run.review()).toBeUndefined();
+    expect(run.state.food).toEqual(replay.review(1)?.before.food);
+  });
+
   it("keeps daily records independent of the standard speed and board", () => {
     const values = new Map<string, string>();
     vi.stubGlobal("localStorage", {

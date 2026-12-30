@@ -84,6 +84,15 @@ npm test         # run the Vitest suite
   reset from its score. Scores marked **tab only**
   are still waiting to be saved.
 
+## Review a finished run
+
+Choose **Review moves** after a collision or a win. The slider starts at the
+final move. Use the arrow keys or drag to see the position just before each of
+the last 32 moves, the direction taken and the outcome. The time shown is when
+the move took place. Press **Escape** on the slider or choose **Back to result**
+to see the final board. The score and food sequence stay unchanged.
+The review stays in this tab until you restart, change boards or reload.
+
 ## Daily board
 
 Choose **Daily** to play the same 20×20 board at normal speed for your local calendar day.

@@ -960,3 +960,74 @@ it("pauses on screen rotation, discards the old gesture and waits for a new acti
   frames[3](1240);
   expect(last().direction).toBe("down");
 });
+
+it("reviews a completed run without replaying it, changing records or losing the selected move", async () => {
+  const page = new EventTarget();
+  const element = () => Object.assign(new EventTarget(), {
+    hidden: true, disabled: false, value: "", min: "", max: "", textContent: "",
+    setAttribute: vi.fn(), focus: vi.fn(),
+  });
+  const canvas = Object.assign(element(), { style: {} });
+  const ui = {
+    game: canvas, reviewMoves: element(), reviewPanel: element(), reviewMove: element(),
+    reviewCaption: element(), runSummary: element(), resume: element(), hint: element(),
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("localStorage", storage);
+  await import("../src/main");
+
+  const latest = () => render.mock.calls[render.mock.calls.length - 1][0];
+  const initial = latest();
+  expect(ui.reviewMoves.hidden).toBe(true);
+  frames[0](0);
+  frames[1](600);
+  frames[2](1200);
+  const end = latest();
+  const summary = ui.runSummary.textContent;
+  expect(end.status).toBe("gameover");
+  expect(ui.reviewMoves.hidden).toBe(false);
+  storage.setItem.mockClear();
+
+  ui.reviewMoves.dispatchEvent(new Event("click"));
+  expect(ui.reviewPanel.hidden).toBe(false);
+  expect(ui.reviewMove.focus).toHaveBeenCalledOnce();
+  expect([ui.reviewMove.min, ui.reviewMove.max, ui.reviewMove.value]).toEqual(["1", "10", "10"]);
+  expect(ui.reviewCaption.textContent).toMatch(/Before move 10 of 10 .*right .*Collision/);
+  expect(latest().snake[0].x).toBe(19);
+  ui.reviewMove.value = "1";
+  ui.reviewMove.dispatchEvent(new Event("input"));
+  expect(latest()).toBe(initial);
+  expect(ui.reviewMove.setAttribute).toHaveBeenCalledWith("aria-valuetext", ui.reviewCaption.textContent);
+
+  canvas.dispatchEvent(new Event("contextlost"));
+  expect(ui.reviewMove.disabled).toBe(true);
+  ui.reviewMove.value = "4";
+  ui.reviewMove.dispatchEvent(new Event("input"));
+  canvas.dispatchEvent(new Event("contextrestored"));
+  expect(ui.reviewMove.value).toBe("1");
+  expect(latest()).toBe(initial);
+  ui.reviewPanel.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+  expect(latest()).toBe(end);
+  expect(ui.reviewPanel.hidden).toBe(true);
+  expect(ui.reviewMoves.focus).toHaveBeenCalledOnce();
+  expect(ui.runSummary.textContent).toBe(summary);
+  expect(storage.setItem).not.toHaveBeenCalled();
+  expect(frames).toHaveLength(3);
+
+  ui.reviewMoves.dispatchEvent(new Event("click"));
+  ui.resume.dispatchEvent(new Event("click"));
+  expect(ui.reviewPanel.hidden).toBe(true);
+  expect(ui.reviewMoves.hidden).toBe(true);
+  expect(latest().status).toBe("playing");
+  expect(frames).toHaveLength(4);
+});
