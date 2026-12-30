@@ -23,6 +23,42 @@ describe.each(BOARD_SIZES)("rapid input on $id", ({ width, height }) => {
     expect(run.state.status).toBe("playing");
   });
 
+  it("keeps keyboard steering on the turn pad without intercepting native clicks", () => {
+    const run = setup();
+    let enabled = true;
+    const restart = () => { throw new Error("a focused button owns Enter and Space"); };
+    const control = { matches: (selector: string) => enabled && selector === "#turns button:enabled" };
+    const page = Object.assign(new EventTarget(), { closest: () => control });
+    const detach = attachInput(page as unknown as Window, {
+      onDirection: run.move, onRestart: restart, onPause: run.pause,
+    });
+    const key = (code: string, extra = {}) => {
+      const event = new Event("keydown", { cancelable: true });
+      page.dispatchEvent(Object.assign(event, { code, key: code }, extra));
+      return event.defaultPrevented;
+    };
+
+    run.frame(0, 120);
+    expect(key("ArrowUp")).toBe(true);
+    expect(key("KeyS", { repeat: true })).toBe(true);
+    expect(key("KeyP", { ctrlKey: true })).toBe(false);
+    expect(key("Enter")).toBe(false);
+    expect(key("Space")).toBe(false);
+    run.frame(120, 120);
+    expect(run.state.snake[0]).toEqual({ x, y: y - 1 });
+    expect(key("KeyA", { key: "\u0444" })).toBe(true);
+    run.frame(240, 120);
+    expect(run.state.snake[0]).toEqual({ x: x - 1, y: y - 1 });
+    expect(key("KeyP")).toBe(true);
+    expect(run.state.status).toBe("paused");
+    enabled = false;
+    expect(key("ArrowUp")).toBe(false);
+    expect(key("Enter")).toBe(false);
+    detach();
+    enabled = true;
+    expect(key("ArrowDown")).toBe(false);
+  });
+
   it("does not undo a new turn when an earlier key repeats", () => {
     const run = setup();
     const page = new EventTarget();

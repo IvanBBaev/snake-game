@@ -77,7 +77,10 @@ export function attachInput(
     const ke = event as KeyboardEvent;
     if (ke.defaultPrevented || ke.isComposing || ke.altKey || ke.ctrlKey || ke.metaKey) return;
     const target = ke.target as HTMLElement | null;
-    if (target?.closest?.("select, input, button, summary, textarea, a, [contenteditable]")) return;
+    const control = target?.closest?.("select, input, button, summary, textarea, a, [contenteditable]");
+    // A turn button keeps focus after keyboard activation. Keep steering
+    // and pausing available there without taking over its native click.
+    if (control && !control.matches?.("#turns button:enabled")) return;
     const physical = codeToDirection(ke.code);
     const pause = ke.code === "KeyP" || (!physical && (ke.key === "p" || ke.key === "P"));
     if (pause && handlers.onPause) {
@@ -93,7 +96,7 @@ export function attachInput(
       if (!ke.repeat) handlers.onDirection(dir);
       return;
     }
-    if (isRestartCode(ke.code) || isRestartKey(ke.key)) {
+    if (!control && (isRestartCode(ke.code) || isRestartKey(ke.key))) {
       event.preventDefault();
       if (!ke.repeat) handlers.onRestart();
     }

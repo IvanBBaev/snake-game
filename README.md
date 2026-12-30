@@ -30,7 +30,9 @@ npm test         # run the Vitest suite
   while paused and after the game ends. For swipes, choose a minimum
   distance of 12, 24 or 48 pixels. Only a completed swipe turns the snake.
   A direction key or button cancels any swipe still in progress.
-  Tap once per turn. Holding a key cannot override a later turn.
+  Holding a key cannot override a later turn. With a direction button
+  focused, arrows, WASD and P still work. Enter and Space activate that
+  button once and keep keyboard focus there.
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.
   Check the food collected, active time and current milliseconds per move
   without ending the run. A lower number means a faster snake.
