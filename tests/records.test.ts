@@ -108,3 +108,59 @@ it("refreshes only the visible record and respects removal or a full clear", () 
   expect(records.refresh("small", undefined, null, null)).toBe(0);
   expect(values.size).toBe(0);
 });
+
+it("retries a failed save without needing another high score", () => {
+  const values = new Map<string, string>();
+  let full = true;
+  const setItem = vi.fn((key: string, value: string) => {
+    if (full) throw new Error("quota");
+    values.set(key, value);
+  });
+  vi.stubGlobal("localStorage", { getItem: (key: string) => values.get(key) ?? null, setItem });
+  const first = createRecords();
+  const day = "2026-03-19";
+  first.record("medium", 6);
+  first.record("medium", 5, day);
+  expect(first.unsaved("medium")).toBe(true);
+  expect(first.unsaved("medium", day)).toBe(true);
+  expect(first.unsaved("small")).toBe(false);
+
+  full = false;
+  expect(first.record("medium", 0)).toBe(6);
+  expect(first.unsaved("medium")).toBe(false);
+  expect(createRecords().record("medium", 0)).toBe(6);
+  expect(first.unsaved("medium", day)).toBe(true);
+  const dailyKey = "snake.bestScore.daily." + day;
+  values.set(dailyKey, "9");
+  expect(first.record("medium", 0, day)).toBe(9);
+  expect(first.unsaved("medium", day)).toBe(false);
+  expect(setItem).toHaveBeenCalledTimes(3);
+  expect(values.get(dailyKey)).toBe("9");
+});
+
+it("does not overwrite unreadable records or restore a score after a clear", () => {
+  const setItem = vi.fn();
+  const values = new Map([["snake.bestScore.small.normal", "17"]]);
+  let blocked = true;
+  vi.stubGlobal("localStorage", {
+    getItem(key: string) {
+      if (blocked) throw new Error("unavailable");
+      return values.get(key) ?? null;
+    },
+    setItem,
+  });
+  const records = createRecords();
+  records.record("small", 2);
+  records.record("large", 3);
+  expect(records.unsaved("small")).toBe(true);
+  expect(setItem).not.toHaveBeenCalled();
+  blocked = false;
+  expect(records.record("small", 0)).toBe(17);
+  expect(records.unsaved("small")).toBe(false);
+  expect(records.unsaved("large")).toBe(true);
+  values.clear();
+  records.refresh("small", undefined, null, null);
+  expect(records.unsaved("large")).toBe(false);
+  expect(records.record("large", 0)).toBe(0);
+  expect(setItem).not.toHaveBeenCalled();
+});

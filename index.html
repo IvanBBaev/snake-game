@@ -87,6 +87,7 @@
       }
       #mode,
       #replay,
+      #retryRecord,
       #pause,
       #skin,
       #swipe,
@@ -103,6 +104,7 @@
       }
       #mode:focus,
       #replay:focus,
+      #retryRecord:focus,
       #pause:focus,
       #game:focus-visible,
       #skin:focus,
@@ -133,6 +135,8 @@
         color: #8a909c;
         margin: 0;
       }
+      #unsavedRecord { max-width: 94vw; text-align: center; }
+      #retryRecord { min-height: 44px; }
       #support {
         font-size: 0.85rem;
         color: #8a909c;
@@ -187,6 +191,10 @@
       <button id="replay" type="button" hidden>Replay daily board</button>
     </div>
     <p id="hint" role="status">Tap a direction, swipe or use arrows / WASD &middot; P to pause &middot; Space or Enter to restart</p>
+    <div id="unsavedRecord" hidden>
+      <span role="status">Best score saved in this tab only.</span>
+      <button type="button" id="retryRecord">Try saving again</button>
+    </div>
     <small id="previous" hidden></small>
     <p id="support">
       Enjoying it?

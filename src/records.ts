@@ -14,30 +14,33 @@ export function tickInterval(speed: Speed, score: number): number {
   return Math.max(60, speed.interval - Math.floor(score / 5) * 6);
 }
 
-function read(key: string): string | null {
+function read(key: string): string | null | undefined {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null;
+    // An unreadable key could hold a higher score. Never overwrite it.
+    return undefined;
   }
 }
 
-function write(key: string, value: string): void {
+function write(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
+    return true;
   } catch {
-    // The in-memory record still survives board and speed changes.
+    return false;
   }
 }
 
-function scoreOf(value: string | null): number {
+function scoreOf(value: string | null | undefined): number {
   const score = Number(value);
   return Number.isSafeInteger(score) && score > 0 ? score : 0;
 }
 
 export function createRecords() {
   const scores = new Map<string, number>();
-  let speed = speedFor(read("snake.speed"));
+  const pending = new Set<string>();
+  let speed = speedFor(read("snake.speed") ?? null);
 
   function scoreKey(boardId: string, dailyId?: string): string {
     return dailyId
@@ -55,12 +58,22 @@ export function createRecords() {
     },
     // The old record carries no board or speed information.
     previousBest: scoreOf(read("snake.bestScore")),
+    unsaved(boardId: string, dailyId?: string): boolean {
+      return pending.has(scoreKey(boardId, dailyId));
+    },
     record(boardId: string, score: number, dailyId?: string): number {
       const key = scoreKey(boardId, dailyId);
       // A score can change in another tab before its storage event arrives.
-      const best = Math.max(scores.get(key) ?? 0, scoreOf(read(key)));
+      const stored = read(key);
+      const best = Math.max(scores.get(key) ?? 0, scoreOf(stored));
       const next = Number.isSafeInteger(score) && score > best ? score : best;
-      if (next !== best) write(key, String(next));
+      if (next > best || pending.has(key)) {
+        if (scoreOf(stored) >= next || (stored !== undefined && write(key, String(next)))) {
+          pending.delete(key);
+        } else {
+          pending.add(key);
+        }
+      }
       scores.set(key, next);
       return next;
     },
@@ -74,11 +87,15 @@ export function createRecords() {
       const current = scoreKey(boardId, dailyId);
       if (key === null) {
         scores.clear();
+        pending.clear();
       } else {
         if (value === null) scores.delete(key);
+        if (value === null || scoreOf(value) >= (scores.get(key) ?? 0)) pending.delete(key);
         if (key !== current) return undefined;
       }
-      const best = Math.max(scores.get(current) ?? 0, scoreOf(value), scoreOf(read(current)));
+      const stored = scoreOf(read(current));
+      const best = Math.max(scores.get(current) ?? 0, scoreOf(value), stored);
+      if (stored >= best) pending.delete(current);
       scores.set(current, best);
       return best;
     },

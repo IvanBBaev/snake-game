@@ -45,6 +45,8 @@ npm test         # run the Vitest suite
   A higher best on the same board updates in other open tabs, even while paused.
 - Choose one of six **skins**. The browser remembers the settings and best scores
   locally. An older score without a board or speed appears separately.
+  If a new best cannot be saved, it stays in this tab. Choose **Try saving
+  again** before closing the tab. A higher score from another tab wins.
 
 ## Daily board
 

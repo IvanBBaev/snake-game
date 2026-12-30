@@ -136,13 +136,28 @@ function main(): void {
     });
   }
 
+  const unsaved = document.getElementById("unsavedRecord");
+  function showBest(best: number): void {
+    // A clear in another tab removes the record, not this run's score.
+    if (bestEl) bestEl.textContent = String(Math.max(best, run.state.score));
+    if (unsaved) unsaved.hidden = !records.unsaved(boardSize.id, daily?.id);
+  }
+
+  document.getElementById("retryRecord")?.addEventListener("click", () => {
+    if (!records.unsaved(boardSize.id, daily?.id)) return;
+    showBest(records.record(boardSize.id, 0, daily?.id));
+    if (unsaved?.hidden) {
+      const target = run.state.status === "playing" ? canvas : resume;
+      target?.focus({ preventScroll: true });
+    }
+  });
+
   function draw(): void {
     const { state } = run;
     if (state.score !== shownScore) {
       shownScore = state.score;
       if (scoreEl) scoreEl.textContent = String(state.score);
-      const best = records.record(boardSize.id, state.score, daily?.id);
-      if (bestEl) bestEl.textContent = String(best);
+      showBest(records.record(boardSize.id, state.score, daily?.id));
     }
     if (report) {
       const summary = run.summary;
@@ -197,9 +212,13 @@ function main(): void {
   }
 
   window.addEventListener("storage", (event) => {
-    if (event.storageArea && event.storageArea !== window.localStorage) return;
+    try {
+      if (event.storageArea && event.storageArea !== window.localStorage) return;
+    } catch {
+      return; // Local storage access was revoked.
+    }
     const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
-    if (bestEl && best !== undefined) bestEl.textContent = String(best);
+    if (best !== undefined) showBest(best);
   });
   window.addEventListener("blur", pause);
   window.addEventListener("pagehide", pause);

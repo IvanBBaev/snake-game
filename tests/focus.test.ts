@@ -125,6 +125,14 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   };
   scoreChanged("snake.bestScore.small.fast", "13");
   expect(ui.best.textContent).toBe("13");
+  Object.defineProperty(page, "localStorage", {
+    configurable: true,
+    get() { throw new Error("storage denied"); },
+  });
+  page.dispatchEvent(Object.assign(new Event("storage"), {
+    storageArea: {}, key: "snake.bestScore.small.fast", newValue: "30",
+  }));
+  expect(ui.best.textContent).toBe("13");
   ui.mode.value = "daily";
   ui.mode.dispatchEvent(new Event("change"));
   expect(ui.dailyDate.textContent).toMatch(/^Daily board · \d{4}-\d{2}-\d{2}$/);
