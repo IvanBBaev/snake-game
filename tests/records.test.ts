@@ -342,6 +342,41 @@ it("keeps a first failed save but respects removal of a previously stored score"
   expect(setItem.mock.calls).toEqual([["snake.bestScore.medium.normal", "7"]]);
 });
 
+it("does not restore a removed daily score first seen in the comparison table", () => {
+  const day = "2026-03-19";
+  const key = "snake.bestScore.daily." + day;
+  vi.stubGlobal("localStorage", { getItem() { throw new Error("offline"); } });
+  const records = createRecords();
+  records.record("medium", 8, day);
+  records.record("small", 3);
+
+  const values = storage();
+  values.set(key, "5");
+  expect(records.dailyBest(day)).toBe("8 (tab only)");
+  expect(values.get(key)).toBe("5");
+  values.delete(key);
+  expect(records.dailyBest(day)).toBe("—");
+  expect(records.retryAll("small")).toBe(3);
+  expect([...values]).toEqual([["snake.bestScore.small.normal", "3"]]);
+  expect(records.pendingCount).toBe(0);
+});
+
+it("honors a missed removal after a write event arrived during a read failure", () => {
+  const key = "snake.bestScore.medium.normal";
+  vi.stubGlobal("localStorage", { getItem() { throw new Error("offline"); } });
+  const records = createRecords();
+  records.record("medium", 5);
+  expect(records.refresh("medium", undefined, key, "9")).toBe(9);
+  expect(records.pendingCount).toBe(1);
+
+  // Storage is readable again, but the key was removed while suspended.
+  const values = storage();
+  expect(records.revisit("medium")).toBe(0);
+  expect(records.pendingCount).toBe(0);
+  expect(records.retryAll("medium")).toBe(0);
+  expect(values.has(key)).toBe(false);
+});
+
 it("spots a lower write or a cleared record even before the storage event arrives", () => {
   const values = storage();
   const records = createRecords();

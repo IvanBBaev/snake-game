@@ -55,6 +55,8 @@ export function createRecords() {
   function display(key: string): string {
     const saved = read(key);
     if (saved === null && persistedKeys.has(key)) return "—";
+    // The table may see another tab's first save before its event arrives.
+    if (saved != null && pending.has(key)) persistedKeys.add(key);
     const persisted = scoreOf(saved);
     const score = Math.max(persisted, scores.get(key) ?? 0);
     if (!score) return saved === undefined ? "Unavailable" : "—";
@@ -78,6 +80,8 @@ export function createRecords() {
   function observe(key: string, value?: string | null): number {
     if (value === null) forget(key);
     const saved = readRecord(key);
+    // A write event proves the key existed even if the current read failed.
+    if (saved === undefined && value != null) persistedKeys.add(key);
     const stored = scoreOf(saved);
     // Two tabs may both read the old score before either writes. A later
     // lower write leaves the best known score in memory only. Reconcile
