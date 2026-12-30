@@ -11,8 +11,9 @@ afterEach(() => {
 
 it("requires a fresh resume action after blur, page hide or lost visibility", async () => {
   const page = new EventTarget();
-  const button = Object.assign(new EventTarget(), { hidden: true });
-  const canvas = Object.assign(new EventTarget(), { style: {} });
+  const button = Object.assign(new EventTarget(), { hidden: true, focus: vi.fn() });
+  const pause = Object.assign(new EventTarget(), { hidden: true });
+  const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
     hasFocus: () => true,
@@ -20,6 +21,7 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
     getElementById: (id: string) => {
       if (id === "game") return canvas;
       if (id === "resume") return button;
+      if (id === "pause") return pause;
       return null;
     },
   });
@@ -58,14 +60,34 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
   button.dispatchEvent(new Event("click"));
   expect(button.hidden).toBe(true);
   expect(schedule).toHaveBeenCalledTimes(3);
+  expect(canvas.focus).toHaveBeenCalledOnce();
+  expect(pause.hidden).toBe(false);
   page.dispatchEvent(new Event("pagehide"));
   expect(button.hidden).toBe(false);
+  expect(pause.hidden).toBe(true);
+
+  press("Enter");
+  pause.dispatchEvent(new Event("click"));
+  expect(button.focus).toHaveBeenCalledOnce();
+  expect(pause.hidden).toBe(true);
+  press("KeyP");
+  expect(schedule).toHaveBeenCalledTimes(4);
+  press("Space");
+  expect(pause.hidden).toBe(false);
+  for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { isComposing: true }]) {
+    page.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyP", ...modifier }));
+  }
+  press("KeyP", true);
+  expect(pause.hidden).toBe(false);
+  press("KeyP");
+  expect(pause.hidden).toBe(true);
+  expect(schedule).toHaveBeenCalledTimes(5);
 });
 
 it("switches to a daily board without overwriting settings or resuming a paused game", async () => {
   const page = new EventTarget();
   const control = () => Object.assign(new EventTarget(), {
-    value: "", hidden: false, disabled: false, textContent: "", style: {}, blur: vi.fn(),
+    value: "", hidden: false, disabled: false, textContent: "", style: {}, blur: vi.fn(), focus: vi.fn(),
     appendChild(this: { value: string }, option: { selected?: boolean; value: string }) {
       if (option.selected) this.value = option.value;
     },

@@ -61,6 +61,7 @@ export function isRestartKey(key: string): boolean {
 export interface InputHandlers {
   onDirection: (dir: Direction) => void;
   onRestart: () => void;
+  onPause?: () => void;
 }
 
 /**
@@ -74,9 +75,15 @@ export function attachInput(
 ): () => void {
   const listener = (event: Event) => {
     const ke = event as KeyboardEvent;
-    if (ke.defaultPrevented || ke.altKey || ke.ctrlKey || ke.metaKey) return;
+    if (ke.defaultPrevented || ke.isComposing || ke.altKey || ke.ctrlKey || ke.metaKey) return;
     const target = ke.target as HTMLElement | null;
     if (target?.closest?.("select, input, button, textarea, a, [contenteditable]")) return;
+    const pause = ke.code === "KeyP" || ke.key === "p" || ke.key === "P";
+    if (pause && handlers.onPause) {
+      event.preventDefault();
+      if (!ke.repeat) handlers.onPause();
+      return;
+    }
     const dir = codeToDirection(ke.code) ?? keyToDirection(ke.key);
     if (dir) {
       event.preventDefault();

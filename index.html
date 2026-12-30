@@ -61,6 +61,7 @@
       }
       #mode,
       #replay,
+      #pause,
       #skin,
       #swipe,
       #speed,
@@ -76,6 +77,8 @@
       }
       #mode:focus,
       #replay:focus,
+      #pause:focus,
+      #game:focus-visible,
       #skin:focus,
       #swipe:focus,
       #speed:focus,
@@ -83,6 +86,12 @@
       #size:focus {
         outline: 2px solid var(--accent);
       }
+      #actions {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+      }
+      #actions button { min-height: 44px; min-width: 6rem; }
       #controls select:disabled { opacity: 0.65; cursor: default; }
       #dailyDate { color: var(--accent); font-variant-numeric: tabular-nums; }
       #runSummary {
@@ -118,7 +127,7 @@
       <span>Score: <b id="score">0</b></span>
       <span>Best: <b id="best">0</b></span>
     </div>
-    <canvas id="game" width="480" height="480"></canvas>
+    <canvas id="game" width="480" height="480" tabindex="0" aria-label="Snake board" aria-describedby="hint"></canvas>
     <div id="controls">
       <label for="mode">Mode</label>
       <select id="mode">
@@ -140,9 +149,12 @@
     </div>
     <p id="runSummary" role="status" hidden></p>
     <small id="dailyDate" role="status" hidden></small>
-    <button id="replay" type="button" hidden>Replay daily board</button>
-    <button id="resume" type="button" hidden>Resume</button>
-    <p id="hint" role="status">Swipe or use arrows / WASD &middot; Space or Enter to restart</p>
+    <div id="actions">
+      <button id="pause" type="button" hidden>Pause</button>
+      <button id="resume" type="button" hidden>Resume</button>
+      <button id="replay" type="button" hidden>Replay daily board</button>
+    </div>
+    <p id="hint" role="status">Swipe or use arrows / WASD &middot; P to pause &middot; Space or Enter to restart</p>
     <small id="previous" hidden></small>
     <p id="support">
       Enjoying it?

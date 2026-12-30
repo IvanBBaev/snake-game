@@ -90,6 +90,7 @@ function main(): void {
   if (!canvas) throw new Error("Canvas #game not found");
 
   const renderer = createRenderer(canvas);
+  const pauseButton = document.getElementById("pause");
   const resume = document.getElementById("resume") as HTMLButtonElement | null;
   const hint = document.getElementById("hint");
   const report = document.getElementById("runSummary");
@@ -149,6 +150,7 @@ function main(): void {
     }
     const paused = state.status === "paused";
     if (state.status !== "playing") cancelSwipe();
+    if (pauseButton) pauseButton.hidden = state.status !== "playing";
     if (resume) {
       resume.hidden = state.status === "playing";
       if (!resume.hidden) resume.textContent = paused ? "Resume" : "Restart";
@@ -191,8 +193,16 @@ function main(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
   });
-  resume?.addEventListener("click", resumeOrRestart);
-  attachInput(window, { onDirection: run.move, onRestart: resumeOrRestart });
+  pauseButton?.addEventListener("click", () => {
+    if (run.state.status !== "playing") return;
+    pause();
+    resume?.focus();
+  });
+  resume?.addEventListener("click", () => {
+    resumeOrRestart();
+    if (run.state.status === "playing") canvas.focus({ preventScroll: true });
+  });
+  attachInput(window, { onDirection: run.move, onRestart: resumeOrRestart, onPause: pause });
 
   function restartBoard(): void {
     shownScore = -1;
