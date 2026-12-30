@@ -37,6 +37,15 @@ npm test         # run the Vitest suite
 - Choose one of six **skins**. The browser remembers the settings and best scores
   locally. An older score without a board or speed appears separately.
 
+## Daily board
+
+Choose **Daily** to play the same 20×20 board at normal speed for your local calendar day.
+**Replay daily board** resets the food sequence. Repeating the same moves yields the
+same placements because food is picked from the currently free cells. Pausing keeps the
+sequence. The displayed date stays fixed through midnight until you leave and re-enter
+Daily. Daily records stay separate by date. **Standard** restores your board and speed.
+No account or network request is needed.
+
 ## Deployment
 
 Pushing to `main` triggers [the Pages workflow](.github/workflows/deploy.yml),
@@ -50,6 +59,7 @@ src/
   main.ts      # entry point: wires logic + renderer + input, runs the loop
   game.ts      # pure, deterministic game logic (no DOM)
   run.ts       # active time, pause, resume and restart
+  daily.ts     # local date and repeatable food sequence
   renderer.ts  # draws GameState to the canvas (never mutates state)
   input.ts     # keyboard events -> direction / restart commands
   swipe.ts     # pointer gestures and distance setting

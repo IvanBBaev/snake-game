@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dailyBoard } from "../src/daily";
+import { createRecords } from "../src/records";
+import { createRun } from "../src/run";
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("local daily board", () => {
+  const before = new Date(2026, 11, 31, 23, 59, 59);
+  const day = dailyBoard(before);
+  const next = dailyBoard(new Date(2027, 0, 1, 0, 0));
+
+  it("uses the local date and a fresh reproducible sequence", () => {
+    const morning = dailyBoard(new Date(2026, 11, 31, 0, 0));
+    expect(day.id).toBe("2026-12-31");
+    expect(next.id).toBe("2027-01-01");
+    expect(day.board).toMatchObject({ width: 20, height: 20 });
+    expect(day.speed.id).toBe("normal");
+    function sample(board: typeof day) {
+      const random = board.create().random!;
+      return Array.from({ length: 64 }, () => random());
+    }
+    const draws = sample(day);
+    expect(draws.every((n) => n >= 0 && n < 1)).toBe(true);
+    expect(sample(day)).toEqual(draws);
+    expect(sample(morning)).toEqual(draws);
+    expect(sample(next)).not.toEqual(draws);
+  });
+
+  it("restarts the sequence on replay, never on resume", () => {
+    const run = createRun(day.create);
+    const start = run.state.food;
+    const draws = day.create().random!;
+    draws(); // The first food already consumed the first draw.
+    expect(run.state.random()).toBe(draws());
+    run.pause();
+    run.resumeOrRestart();
+    expect(run.state.random()).toBe(draws());
+    run.frame(0, 120);
+    run.frame(3000, 120);
+    expect(run.state.status).toBe("gameover");
+    run.resumeOrRestart();
+    expect(run.state.food).toEqual(start);
+    const replay = createRun(day.create);
+    expect(run.state.random()).toBe(replay.state.random());
+    run.changeBoard(next.create);
+    expect(run.state.food).toEqual(createRun(next.create).state.food);
+    run.changeBoard(day.create);
+    expect(run.state.food).toEqual(start);
+  });
+
+  it("keeps daily records independent of the standard speed and board", () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    });
+    const first = createRecords();
+    first.setSpeed("fast");
+    expect(first.record("large", 5)).toBe(5);
+    expect(first.record("large", 2, day.id)).toBe(2);
+    expect(first.record("large", 1, next.id)).toBe(1);
+    expect(first.record("large", 0)).toBe(5);
+    const again = createRecords();
+    expect(again.speed.id).toBe("fast");
+    again.setSpeed("normal");
+    expect(again.record("medium", 0, day.id)).toBe(2);
+    expect(again.record("medium", 0)).toBe(0);
+    expect(again.record("medium", 0, next.id)).toBe(1);
+  });
+});

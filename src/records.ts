@@ -49,8 +49,10 @@ export function createRecords() {
     },
     // The old record carries no board or speed information.
     previousBest: scoreOf(read("snake.bestScore")),
-    record(boardId: string, score: number): number {
-      const key = `snake.bestScore.${boardId}.${speed.id}`;
+    record(boardId: string, score: number, dailyId?: string): number {
+      const key = dailyId
+        ? `snake.bestScore.daily.${dailyId}`
+        : `snake.bestScore.${boardId}.${speed.id}`;
       const best = scores.get(key) ?? scoreOf(read(key));
       const next = Number.isSafeInteger(score) && score > best ? score : best;
       if (next !== best) write(key, String(next));

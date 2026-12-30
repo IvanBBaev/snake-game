@@ -61,3 +61,55 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
   page.dispatchEvent(new Event("pagehide"));
   expect(button.hidden).toBe(false);
 });
+
+it("switches to a daily board without overwriting settings or resuming a paused game", async () => {
+  const page = new EventTarget();
+  const control = () => Object.assign(new EventTarget(), {
+    value: "", hidden: false, disabled: false, textContent: "", style: {}, blur: vi.fn(),
+    appendChild(this: { value: string }, option: { selected?: boolean; value: string }) {
+      if (option.selected) this.value = option.value;
+    },
+  });
+  const ui = {
+    game: control(), mode: control(), size: control(), speed: control(),
+    dailyDate: control(), replay: control(), resume: control(),
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+    createElement: () => ({}),
+  });
+  const prefs = new Map([["snake.size", "small"], ["snake.speed", "fast"]]);
+  const write = vi.fn();
+  const schedule = vi.fn().mockReturnValue(9);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("localStorage", { getItem: (k: string) => prefs.get(k) ?? null, setItem: write });
+  vi.stubGlobal("requestAnimationFrame", schedule);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  await import("../src/main");
+  page.dispatchEvent(new Event("blur"));
+  ui.mode.value = "daily";
+  ui.mode.dispatchEvent(new Event("change"));
+  expect(ui.dailyDate.textContent).toMatch(/^Daily board · \d{4}-\d{2}-\d{2}$/);
+  expect(ui.size.value).toBe("medium");
+  expect(ui.speed.value).toBe("normal");
+  expect(ui.size.disabled && ui.speed.disabled).toBe(true);
+  expect(ui.replay.hidden).toBe(false);
+  ui.replay.dispatchEvent(new Event("click"));
+  expect(schedule).toHaveBeenCalledTimes(1);
+  expect(ui.resume.textContent).toBe("Resume");
+  ui.mode.value = "standard";
+  ui.mode.dispatchEvent(new Event("change"));
+  expect(ui.replay.hidden).toBe(true);
+  expect(ui.dailyDate.hidden).toBe(true);
+  expect(ui.size.disabled || ui.speed.disabled).toBe(false);
+  expect(ui.size.value).toBe("small");
+  expect(ui.speed.value).toBe("fast");
+  expect(write).not.toHaveBeenCalled();
+  expect(schedule).toHaveBeenCalledTimes(1);
+  ui.resume.dispatchEvent(new Event("click"));
+  expect(schedule).toHaveBeenCalledTimes(2);
+});

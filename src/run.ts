@@ -1,9 +1,13 @@
 import { createGame, setDirection, tick } from "./game";
 import type { Direction, GameConfig } from "./types";
 
+// A factory restarts a seeded board at the beginning of its food sequence.
+type RunConfig = Partial<GameConfig> | (() => Partial<GameConfig>);
+
 /** Run time counts only frames in the foreground. */
-export function createRun(config: Partial<GameConfig>) {
-  let state = createGame(config);
+export function createRun(config: RunConfig) {
+  const fresh = () => createGame(typeof config === "function" ? config() : config);
+  let state = fresh();
   let last: number | undefined;
   let elapsed = 0;
 
@@ -31,14 +35,14 @@ export function createRun(config: Partial<GameConfig>) {
       if (state.status === "playing") return;
       state = state.status === "paused"
         ? { ...state, status: "playing" }
-        : createGame(config);
+        : fresh();
       resetClock();
     },
 
-    changeBoard(next: Partial<GameConfig>): void {
+    changeBoard(next: RunConfig): void {
       const wasPaused = state.status === "paused";
       config = next;
-      state = createGame(config);
+      state = fresh();
       if (wasPaused && state.status === "playing") {
         state = { ...state, status: "paused" };
       }

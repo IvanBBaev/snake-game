@@ -1,4 +1,5 @@
 import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
+import { dailyBoard } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun } from "./run";
 import { attachSwipes } from "./swipe";
@@ -93,6 +94,7 @@ function main(): void {
   const hint = document.getElementById("hint");
   const defaultHint = hint?.textContent ?? "";
 
+  let daily: ReturnType<typeof dailyBoard> | undefined;
   let boardSize = getBoardSize(loadSizeId());
   const run = createRun(configFor(boardSize));
   let nextFrame: number | undefined;
@@ -130,7 +132,7 @@ function main(): void {
     if (state.score !== shownScore) {
       shownScore = state.score;
       if (scoreEl) scoreEl.textContent = String(state.score);
-      const best = records.record(boardSize.id, state.score);
+      const best = records.record(boardSize.id, state.score, daily?.id);
       if (bestEl) bestEl.textContent = String(best);
     }
     const paused = state.status === "paused";
@@ -149,7 +151,7 @@ function main(): void {
 
   function frame(now: number): void {
     nextFrame = undefined;
-    run.frame(now, tickInterval(records.speed, run.state.score));
+    run.frame(now, tickInterval(daily?.speed ?? records.speed, run.state.score));
     draw();
   }
 
@@ -178,7 +180,7 @@ function main(): void {
   function restartBoard(): void {
     shownScore = -1;
     cancelSwipe();
-    run.changeBoard(configFor(boardSize));
+    run.changeBoard(daily?.create ?? configFor(boardSize));
     draw();
   }
 
@@ -192,6 +194,7 @@ function main(): void {
       speedSelect.appendChild(option);
     }
     speedSelect.addEventListener("change", () => {
+      if (daily) return;
       records.setSpeed(speedSelect.value);
       restartBoard();
       speedSelect.blur();
@@ -201,6 +204,7 @@ function main(): void {
   if (sizeSelect) {
     populateSizeSelect(sizeSelect, boardSize.id);
     sizeSelect.addEventListener("change", () => {
+      if (daily) return;
       boardSize = getBoardSize(sizeSelect.value);
       saveSizeId(boardSize.id);
       restartBoard();
@@ -208,6 +212,37 @@ function main(): void {
       sizeSelect.blur();
     });
   }
+
+  const mode = document.getElementById("mode") as HTMLSelectElement | null;
+  const replay = document.getElementById("replay") as HTMLButtonElement | null;
+  const date = document.getElementById("dailyDate");
+  if (mode) {
+    mode.value = "standard";
+    mode.addEventListener("change", () => {
+      daily = mode.value === "daily" ? dailyBoard(new Date()) : undefined;
+      if (sizeSelect) {
+        sizeSelect.disabled = Boolean(daily);
+        sizeSelect.value = daily?.board.id ?? boardSize.id;
+      }
+      if (speedSelect) {
+        speedSelect.disabled = Boolean(daily);
+        speedSelect.value = daily?.speed.id ?? records.speed.id;
+      }
+      if (date) {
+        date.hidden = !daily;
+        date.textContent = daily ? `Daily board · ${daily.id}` : "";
+      }
+      if (replay) replay.hidden = !daily;
+      if (previous) previous.hidden = Boolean(daily) || !records.previousBest;
+      restartBoard();
+      mode.blur();
+    });
+  }
+  replay?.addEventListener("click", () => {
+    if (!daily) return;
+    restartBoard();
+    replay.blur();
+  });
 
   if (document.hidden || !document.hasFocus()) run.pause();
   draw();

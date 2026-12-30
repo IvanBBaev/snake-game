@@ -59,6 +59,8 @@
         font-size: 0.85rem;
         color: #8a909c;
       }
+      #mode,
+      #replay,
       #skin,
       #swipe,
       #speed,
@@ -72,6 +74,8 @@
         font: inherit;
         cursor: pointer;
       }
+      #mode:focus,
+      #replay:focus,
       #skin:focus,
       #swipe:focus,
       #speed:focus,
@@ -79,6 +83,8 @@
       #size:focus {
         outline: 2px solid var(--accent);
       }
+      #controls select:disabled { opacity: 0.65; cursor: default; }
+      #dailyDate { color: var(--accent); font-variant-numeric: tabular-nums; }
       #hint {
         max-width: 94vw;
         text-align: center;
@@ -108,6 +114,11 @@
     </div>
     <canvas id="game" width="480" height="480"></canvas>
     <div id="controls">
+      <label for="mode">Mode</label>
+      <select id="mode">
+        <option value="standard">Standard</option>
+        <option value="daily">Daily</option>
+      </select>
       <label for="size">Board</label>
       <select id="size"></select>
       <label for="speed">Speed</label>
@@ -121,6 +132,8 @@
         <option value="48">48 px</option>
       </select>
     </div>
+    <small id="dailyDate" role="status" hidden></small>
+    <button id="replay" type="button" hidden>Replay daily board</button>
     <button id="resume" type="button" hidden>Resume</button>
     <p id="hint" role="status">Swipe or use arrows / WASD &middot; Space or Enter to restart</p>
     <small id="previous" hidden></small>
