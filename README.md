@@ -33,7 +33,9 @@ npm test         # run the Vitest suite
 - After a loss or a cleared board, review the food collected and survival time
   in minutes, seconds and tenths. The clock stops while the game is paused.
 - **Restart** with **Space** or **Enter** after game over.
-- Eat the food to grow and score; avoid the walls and your own tail.
+- Eat the food to grow and score. Avoid the walls and your own tail.
+  Every fifth piece speeds up the next move by 6 ms, down to 60 ms per move.
+  The timing stays the same when several moves fall in one animation frame.
 - A 180° reverse turn is ignored, so you can't instantly fold onto yourself.
 - Changing **Board** or **Speed** starts a fresh game. The **Best** score belongs
   to that combination. Each speed gets faster every five points.

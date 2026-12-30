@@ -163,9 +163,13 @@ function main(): void {
     }
   }
 
+  function intervalFor(score: number): number {
+    return tickInterval(daily?.speed ?? records.speed, score);
+  }
+
   function frame(now: number): void {
     nextFrame = undefined;
-    run.frame(now, tickInterval(daily?.speed ?? records.speed, run.state.score));
+    run.frame(now, intervalFor);
     draw();
   }
 

@@ -59,8 +59,9 @@ export function createRun(config: RunConfig) {
       resetClock();
     },
 
-    frame(now: number, interval: number): void {
+    frame(now: number, cadence: number | ((score: number) => number)): void {
       if (state.status !== "playing") return;
+      let interval = typeof cadence === "number" ? cadence : cadence(state.score);
       if (!Number.isFinite(now) || !Number.isFinite(interval) || interval <= 0) return;
       if (last !== undefined && now < last) return;
       const delta = last === undefined ? 0 : now - last;
@@ -69,7 +70,14 @@ export function createRun(config: RunConfig) {
       last = now;
       while (elapsed >= interval && state.status === "playing") {
         elapsed -= interval;
+        const previous = state.score;
         state = tick(state);
+        // A slow frame can cross a speed boundary. Charge the next step at
+        // its new rate even when both steps are rendered together.
+        if (typeof cadence === "function" && previous !== state.score && state.status === "playing") {
+          interval = cadence(state.score);
+          if (!Number.isFinite(interval) || interval <= 0) break;
+        }
       }
       // A late frame may span the finish. Stop the clock at the last simulated tick.
       if (state.status !== "playing") activeMs -= elapsed;
