@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createGame, setDirection, tick, spawnFood } from "../src/game";
 import { BOARD_SIZES } from "../src/boards";
-import { describeMove } from "../src/review";
+import { describeMove, describeNextMove } from "../src/review";
 import type { GameState, Point, RandomFn } from "../src/types";
 
 /** Deterministic random returning a fixed value. */
@@ -93,6 +93,7 @@ describe("tick", () => {
     });
     const next = tick(state);
     expect(next.status).toBe("gameover");
+    expect(describeNextMove({ ...state, status: "paused" })).toBe("up into the body at column 3, row 2");
     expect(describeMove(state, "collision")).toBe("Collision with the body at column 3, row 2");
   });
 
@@ -112,6 +113,7 @@ describe("tick", () => {
     const next = tick(state);
     expect(next.status).toBe("playing");
     expect(next.snake[0]).toEqual({ x: 1, y: 2 });
+    expect(describeNextMove({ ...state, status: "paused" })).toBe("down to column 2, row 3");
   });
 
   it("is a no-op once the game is over", () => {
@@ -213,7 +215,7 @@ it("does not map off-board or repeated points to a different free cell", () => {
   expect(spawnFood(2, 2, body, constant(0.5))).toEqual({ x: 0, y: 1 });
 });
 
-describe("move locations in a finished run", () => {
+describe("move locations in a paused or finished run", () => {
   for (const [nextDirection, x, y, wall, col, row] of [
     ["left", 0, 4, "left", 1, 5],
     ["right", 11, 4, "right", 12, 5],
@@ -223,9 +225,20 @@ describe("move locations in a finished run", () => {
     it(`identifies the ${wall} boundary without displaying an unused cell`, () => {
       const state = makeState({ width: 12, height: 9, snake: [{ x, y }], nextDirection });
       expect(tick(state).status).toBe("gameover");
+      expect(describeNextMove({ ...state, status: "paused" })).toBe(`${nextDirection} into the ${wall} wall`);
       expect(describeMove(state, "collision")).toBe(`Collision with the ${wall} wall from column ${col}, row ${row}`);
     });
   }
+
+  it("previews a queued turn onto food without consuming a random draw", () => {
+    const paused = makeState({
+      status: "paused", nextDirection: "down", food: { x: 5, y: 6 },
+      random: () => { throw new Error("preview must not advance food"); },
+    });
+    expect(describeNextMove(paused)).toBe("down to column 6, row 7 (food)");
+    expect(paused.snake[0]).toEqual({ x: 5, y: 5 });
+    expect(paused.score).toBe(0);
+  });
 
   it("uses the recorded turn and result without placing new food", () => {
     const before = makeState({

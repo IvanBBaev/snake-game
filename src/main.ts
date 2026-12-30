@@ -2,7 +2,7 @@ import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
 import { dailyBoard, recentBoards } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun, createRunComparison, formatDuration } from "./run";
-import { createMoveReview, describeMove } from "./review";
+import { createMoveReview, describeMove, describeNextMove } from "./review";
 import { attachSwipes } from "./swipe";
 import { attachInput, attachTurnButtons, preventHeldActivation } from "./input";
 import { createRenderer } from "./renderer";
@@ -305,7 +305,8 @@ function main(): void {
         report.textContent = `${outcome} · Food collected: ${summary.food} · Survival time: ${formatDuration(summary.activeMs)}${priorResult}`;
       } else if (state.status === "paused" && boardAvailable) {
         report.hidden = false;
-        report.textContent = `Food collected: ${state.score} · Survival time: ${formatDuration(run.elapsedMs)} · ${intervalFor(state.score)} ms per move`;
+        report.textContent = `Food collected: ${state.score} · Survival time: ${formatDuration(run.elapsedMs)}`
+          + ` · ${intervalFor(state.score)} ms per move · Next move: ${describeNextMove(state)}`;
       } else if (!report.hidden) {
         report.hidden = true;
         report.textContent = "";

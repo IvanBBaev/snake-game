@@ -991,7 +991,7 @@ it("replaces a paused standard run only on a deliberate foreground action", asyn
   expect(current().snake[0]).toEqual(moved[0]);
 });
 
-it("shows the current cadence and cumulative active time on pause, then resets on start over", async () => {
+it("shows the next move, cadence and active time on pause, then resets on start over", async () => {
   const page = new EventTarget();
   const ui = {
     game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
@@ -1015,14 +1015,17 @@ it("shows the current cadence and cumulative active time on pause, then resets o
   frames.shift()!(0);
   frames.shift()!(130);
   expect(ui.runSummary.hidden).toBe(true);
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "ArrowUp" }));
   page.dispatchEvent(new Event("blur"));
-  expect(ui.runSummary).toEqual({
-    hidden: false, textContent: "Food collected: 0 · Survival time: 0:00.1 · 160 ms per move",
-  });
+  expect(ui.runSummary.hidden).toBe(false);
+  expect(ui.runSummary.textContent).toContain(
+    "Food collected: 0 · Survival time: 0:00.1 · 160 ms per move · Next move: up to column 11, row 10",
+  );
+  const pausedSummary = ui.runSummary.textContent;
   ui.game.dispatchEvent(new Event("contextlost"));
   expect(ui.runSummary.hidden).toBe(true);
   ui.game.dispatchEvent(new Event("contextrestored"));
-  expect(ui.runSummary.textContent).toContain("0:00.1");
+  expect(ui.runSummary.textContent).toBe(pausedSummary);
   page.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space" }));
   expect(ui.runSummary).toEqual({ hidden: true, textContent: "" });
   frames.shift()!(60_000);
@@ -1031,6 +1034,7 @@ it("shows the current cadence and cumulative active time on pause, then resets o
   expect(ui.runSummary.textContent).toContain("0:00.2");
   ui.startOver.dispatchEvent(new Event("click"));
   expect(ui.runSummary.textContent).toContain("0:00.0");
+  expect(ui.runSummary.textContent).toContain("Next move: right to column 12, row 11");
 });
 
 it("updates both records when a suspended page returns and leaves the board paused", async () => {

@@ -36,6 +36,9 @@ npm test         # run the Vitest suite
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.
   Check the food collected, active time and current milliseconds per move
   without ending the run. A lower number means a faster snake.
+  The pause summary shows where the next move will take you, including a
+  turn queued just before pausing. It flags food and warns if the move
+  would hit a wall or the snake's body.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
   window pauses the run until you choose to continue. A key press or
   swipe that arrives after focus is lost cannot steer the resumed game.

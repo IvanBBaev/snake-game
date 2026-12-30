@@ -1,12 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { BOARD_SIZES } from "../src/boards";
 import { createRun } from "../src/run";
+import { describeNextMove } from "../src/review";
 import { attachInput } from "../src/input";
 
 describe.each(BOARD_SIZES)("rapid input on $id", ({ width, height }) => {
   const x = Math.floor(width / 2);
   const y = Math.floor(height / 2);
   const setup = () => createRun({ width, height, random: () => 0 });
+
+  it("previews the accepted turn and takes that step on resume", () => {
+    const run = setup();
+    run.frame(0, 120);
+    run.frame(110, 120);
+    run.move("up");
+    run.move("left"); // Illegal reversal of the committed direction.
+    run.pause();
+    run.move("down");
+    expect(describeNextMove(run.state)).toBe(`up to column ${x + 1}, row ${y}`);
+    run.resumeOrRestart();
+    run.frame(200, 120);
+    run.frame(320, 120);
+    expect(run.state.snake[0]).toEqual({ x, y: y - 1 });
+  });
 
   it("rejects a reversal even when a perpendicular turn is queued", () => {
     const run = setup();

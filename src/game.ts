@@ -121,21 +121,23 @@ export function moveTarget(state: GameState): Point | null {
   return x < 0 || y < 0 || x >= state.width || y >= state.height ? null : { x, y };
 }
 
-/** Advance the game by one step. Pure: returns a new state. */
-export function tick(state: GameState): GameState {
-  if (state.status !== "playing") return state;
-  const direction = state.nextDirection;
-  const newHead = moveTarget(state);
-  if (!newHead) {
-    return { ...state, direction, status: "gameover" };
-  }
-
-  const eating = state.food !== null && samePoint(newHead, state.food);
+/** Resolve the queued move without advancing the board or drawing the next food. */
+export function inspectMove(state: GameState) {
+  const target = moveTarget(state);
+  const eating = target !== null && state.food !== null && samePoint(target, state.food);
 
   // When not eating, the tail vacates its cell this step, so moving into it is
   // allowed. When eating, the whole body stays put.
   const body = eating ? state.snake : state.snake.slice(0, -1);
-  if (occupies(body, newHead)) {
+  return { target, eating, body, hitsBody: target !== null && occupies(body, target) };
+}
+
+/** Advance the game by one step. Pure: returns a new state. */
+export function tick(state: GameState): GameState {
+  if (state.status !== "playing") return state;
+  const direction = state.nextDirection;
+  const { target: newHead, eating, body, hitsBody } = inspectMove(state);
+  if (!newHead || hitsBody) {
     return { ...state, direction, status: "gameover" };
   }
 

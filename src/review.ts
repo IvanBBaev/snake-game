@@ -1,15 +1,26 @@
-import { moveTarget } from "./game";
+import { inspectMove, moveTarget } from "./game";
 import { preventHeldActivation } from "./input";
 import { formatDuration, type createRun } from "./run";
-import type { GameState } from "./types";
+import type { GameState, Point } from "./types";
 
 const RESULT = { moved: "Moved", ate: "Food collected", collision: "Collision", won: "Board cleared" };
 const WALL = { up: "top", down: "bottom", left: "left", right: "right" };
 
+function cellName({ x, y }: Point): string {
+  return `column ${x + 1}, row ${y + 1}`;
+}
+
+export function describeNextMove(state: GameState): string {
+  const { target, eating, hitsBody } = inspectMove(state);
+  const direction = state.nextDirection;
+  if (!target) return `${direction} into the ${WALL[direction]} wall`;
+  if (hitsBody) return `${direction} into the body at ${cellName(target)}`;
+  return `${direction} to ${cellName(target)}${eating ? " (food)" : ""}`;
+}
+
 export function describeMove(before: GameState, outcome: keyof typeof RESULT): string {
   const target = moveTarget(before);
-  const position = target ?? before.snake[0];
-  const cell = `column ${position.x + 1}, row ${position.y + 1}`;
+  const cell = cellName(target ?? before.snake[0]);
   if (!target) return `Collision with the ${WALL[before.nextDirection]} wall from ${cell}`;
   if (outcome === "collision") return `Collision with the body at ${cell}`;
   return `${RESULT[outcome]} ${outcome === "moved" ? "to" : "at"} ${cell}`;
