@@ -29,6 +29,8 @@ npm test         # run the Vitest suite
   distance of 12, 24 or 48 pixels. Only a completed swipe turns the snake.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
   window pauses the run until you choose to continue.
+- After a loss or a cleared board, review the food collected and survival time
+  in minutes, seconds and tenths. The clock stops while the game is paused.
 - **Restart** with **Space** or **Enter** after game over.
 - Eat the food to grow and score; avoid the walls and your own tail.
 - A 180° reverse turn is ignored, so you can't instantly fold onto yourself.

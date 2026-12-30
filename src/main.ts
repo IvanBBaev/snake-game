@@ -1,7 +1,7 @@
 import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
 import { dailyBoard } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
-import { createRun } from "./run";
+import { createRun, formatDuration } from "./run";
 import { attachSwipes } from "./swipe";
 import { attachInput } from "./input";
 import { createRenderer } from "./renderer";
@@ -92,6 +92,7 @@ function main(): void {
   const renderer = createRenderer(canvas);
   const resume = document.getElementById("resume") as HTMLButtonElement | null;
   const hint = document.getElementById("hint");
+  const report = document.getElementById("runSummary");
   const defaultHint = hint?.textContent ?? "";
 
   let daily: ReturnType<typeof dailyBoard> | undefined;
@@ -134,6 +135,17 @@ function main(): void {
       if (scoreEl) scoreEl.textContent = String(state.score);
       const best = records.record(boardSize.id, state.score, daily?.id);
       if (bestEl) bestEl.textContent = String(best);
+    }
+    if (report) {
+      const summary = run.summary;
+      if (summary) {
+        const outcome = summary.won ? "Board cleared" : "Game over";
+        report.hidden = false;
+        report.textContent = `${outcome} · Food collected: ${summary.food} · Survival time: ${formatDuration(summary.activeMs)}`;
+      } else if (!report.hidden) {
+        report.hidden = true;
+        report.textContent = "";
+      }
     }
     const paused = state.status === "paused";
     if (state.status !== "playing") cancelSwipe();

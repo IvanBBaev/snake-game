@@ -85,6 +85,12 @@
       }
       #controls select:disabled { opacity: 0.65; cursor: default; }
       #dailyDate { color: var(--accent); font-variant-numeric: tabular-nums; }
+      #runSummary {
+        margin: 0;
+        max-width: 94vw;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
       #hint {
         max-width: 94vw;
         text-align: center;
@@ -132,6 +138,7 @@
         <option value="48">48 px</option>
       </select>
     </div>
+    <p id="runSummary" role="status" hidden></p>
     <small id="dailyDate" role="status" hidden></small>
     <button id="replay" type="button" hidden>Replay daily board</button>
     <button id="resume" type="button" hidden>Resume</button>

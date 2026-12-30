@@ -10,6 +10,7 @@ export function createRun(config: RunConfig) {
   let state = fresh();
   let last: number | undefined;
   let elapsed = 0;
+  let activeMs = 0;
 
   function resetClock(): void {
     last = undefined;
@@ -19,6 +20,11 @@ export function createRun(config: RunConfig) {
   return {
     get state() {
       return state;
+    },
+
+    get summary() {
+      if (state.status !== "won" && state.status !== "gameover") return null;
+      return { food: state.score, activeMs, won: state.status === "won" };
     },
 
     move(direction: Direction): void {
@@ -33,9 +39,12 @@ export function createRun(config: RunConfig) {
 
     resumeOrRestart(): void {
       if (state.status === "playing") return;
-      state = state.status === "paused"
-        ? { ...state, status: "playing" }
-        : fresh();
+      if (state.status === "paused") {
+        state = { ...state, status: "playing" };
+      } else {
+        state = fresh();
+        activeMs = 0;
+      }
       resetClock();
     },
 
@@ -43,6 +52,7 @@ export function createRun(config: RunConfig) {
       const wasPaused = state.status === "paused";
       config = next;
       state = fresh();
+      activeMs = 0;
       if (wasPaused && state.status === "playing") {
         state = { ...state, status: "paused" };
       }
@@ -51,12 +61,25 @@ export function createRun(config: RunConfig) {
 
     frame(now: number, interval: number): void {
       if (state.status !== "playing") return;
-      if (last !== undefined) elapsed += Math.max(0, now - last);
+      if (!Number.isFinite(now) || !Number.isFinite(interval) || interval <= 0) return;
+      if (last !== undefined && now < last) return;
+      const delta = last === undefined ? 0 : now - last;
+      activeMs += delta;
+      elapsed += delta;
       last = now;
       while (elapsed >= interval && state.status === "playing") {
         elapsed -= interval;
         state = tick(state);
       }
+      // A late frame may span the finish. Stop the clock at the last simulated tick.
+      if (state.status !== "playing") activeMs -= elapsed;
     },
   };
+}
+
+export function formatDuration(ms: number): string {
+  const tenths = Math.floor(ms / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, "0");
+  return `${minutes}:${seconds}.${tenths % 10}`;
 }
