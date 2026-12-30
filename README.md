@@ -58,6 +58,8 @@ npm test         # run the Vitest suite
 - A 180° reverse turn is ignored, so you can't instantly fold onto yourself.
 - Changing **Board** or **Speed** starts a fresh game. The **Best** score belongs
   to that combination. Each speed gets faster every five points.
+  If a board, speed, mode or date selection arrives after the tab loses focus,
+  the game pauses and keeps the current run and settings.
   A higher best on the same board updates in other open tabs, even while paused.
   Returning with Back or Forward also refreshes visited boards, including
   records removed while the page was suspended. Your run stays paused.

@@ -362,6 +362,14 @@ it("compares inactive boards without restarting and leaves native summary activa
   expect(chosen.disabled).toBe(false);
   expect(smallFast.disabled).toBe(false);
   expect(standard(1, 1).disabled).toBe(true);
+  doc.hidden = true;
+  chosen.dispatchEvent(new Event("click"));
+  smallFast.dispatchEvent(new Event("click"));
+  expect(comparison.open).toBe(true);
+  expect(mode.value).toBe("standard");
+  expect(write).not.toHaveBeenCalled();
+  expect(resume.focus).not.toHaveBeenCalled();
+  doc.hidden = false;
   scores.set("snake.bestScore.daily.2026-12-31", "14");
   page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.daily.2026-12-31", newValue: "14" }));
   expect(week()[1].children[1].textContent).toBe("14");
@@ -670,6 +678,13 @@ it("updates the available dates without changing a paused daily board after midn
   expect(render.mock.calls).toHaveLength(paints);
   expect(ui.resume.textContent).toBe("Resume");
 
+  doc.hidden = true;
+  picker.value = "2027-01-12";
+  picker.dispatchEvent(new Event("change"));
+  expect(picker.value).toBe("2026-12-31");
+  expect(ui.dailyDate.textContent).toBe("Daily board · 2026-12-31");
+  expect(ui.game.focus).not.toHaveBeenCalled();
+  doc.hidden = false;
   ui.game.dispatchEvent(new Event("contextlost"));
   picker.value = "2027-01-12";
   picker.dispatchEvent(new Event("change"));
@@ -823,6 +838,58 @@ it("drops turns received after focus loss even before the blur handler runs", as
   point("pointerup", 10);
   frames[4](240);
   expect(last().direction).toBe("up");
+});
+
+it("keeps the active run and settings when a board selector changes after focus loss", async () => {
+  const control = () => Object.assign(new EventTarget(), {
+    value: "", blur: vi.fn(), appendChild: vi.fn(),
+  });
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {} }),
+    mode: control(), size: control(), speed: control(),
+    runSummary: { hidden: true, textContent: "" },
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: vi.fn(() => true),
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+    createElement: () => ({}),
+  });
+  const frames: FrameRequestCallback[] = [];
+  const write = vi.fn();
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: write });
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+  await import("../src/main");
+  const current = () => render.mock.calls.slice(-1)[0][0];
+  frames.shift()!(0);
+  frames.shift()!(120);
+  const moved = current().snake;
+  write.mockClear();
+
+  doc.hasFocus.mockReturnValue(false);
+  ui.size.value = "large";
+  ui.size.dispatchEvent(new Event("change"));
+  expect(current()).toMatchObject({ status: "paused", snake: moved });
+  expect(frames).toHaveLength(0);
+  doc.hasFocus.mockReturnValue(true);
+  doc.hidden = true;
+  ui.speed.value = "fast";
+  ui.speed.dispatchEvent(new Event("change"));
+  ui.mode.value = "daily";
+  ui.mode.dispatchEvent(new Event("change"));
+  expect([ui.mode.value, ui.size.value, ui.speed.value]).toEqual(["standard", "medium", "normal"]);
+  expect(current().snake).toEqual(moved);
+  expect(ui.runSummary.textContent).toContain("0:00.1");
+  expect(write).not.toHaveBeenCalled();
+
+  doc.hidden = false;
+  ui.size.value = "large";
+  ui.size.dispatchEvent(new Event("change"));
+  expect(current()).toMatchObject({ status: "paused", width: 30 });
+  expect(write).toHaveBeenCalledWith("snake.size", "large");
 });
 
 it("keeps daily progress when a delayed replay arrives outside the foreground", async () => {

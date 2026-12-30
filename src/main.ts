@@ -446,6 +446,15 @@ function main(): void {
     draw();
   }
 
+  // A queued choice can arrive before blur. Check before persisting settings
+  // or replacing the run, since pausing the new board cannot restore the old one.
+  function canReplaceBoard(): boolean {
+    if (!boardAvailable) return false;
+    if (!document.hidden && document.hasFocus()) return true;
+    pause();
+    return false;
+  }
+
   const speedSelect = document.getElementById("speed") as HTMLSelectElement | null;
   if (speedSelect) {
     for (const speed of SPEEDS) {
@@ -456,8 +465,7 @@ function main(): void {
       speedSelect.appendChild(option);
     }
     speedSelect.addEventListener("change", () => {
-      if (!boardAvailable) return syncBoardSelectors();
-      if (daily) return;
+      if (!canReplaceBoard() || daily) return syncBoardSelectors();
       records.setSpeed(speedSelect.value);
       restartBoard();
       speedSelect.blur();
@@ -467,8 +475,7 @@ function main(): void {
   if (sizeSelect) {
     populateSizeSelect(sizeSelect, boardSize.id);
     sizeSelect.addEventListener("change", () => {
-      if (!boardAvailable) return syncBoardSelectors();
-      if (daily) return;
+      if (!canReplaceBoard() || daily) return syncBoardSelectors();
       boardSize = getBoardSize(sizeSelect.value);
       saveSizeId(boardSize.id);
       restartBoard();
@@ -516,8 +523,7 @@ function main(): void {
   });
   daySelect?.addEventListener("focus", refreshDays);
   daySelect?.addEventListener("change", () => {
-    if (!boardAvailable) return syncBoardSelectors();
-    if (!daily) return;
+    if (!canReplaceBoard() || !daily) return syncBoardSelectors();
     // A native picker may stay open past midnight without another focus
     // event. Keep the requested date, not the index of its old option.
     const requested = daySelect.value;
@@ -563,7 +569,7 @@ function main(): void {
     else canvas.focus();
   };
   function chooseStandard(size: BoardSize, speedId: string): void {
-    if (!boardAvailable || !mode || !comparison?.open) return;
+    if (!mode || !comparison?.open || !canReplaceBoard()) return;
     if (!daily && boardSize.id === size.id && records.speed.id === speedId) return;
     comparison.open = false;
     days = [];
@@ -578,7 +584,7 @@ function main(): void {
     focusBoardStart();
   }
   function chooseFromScores(id: string): void {
-    if (!boardAvailable || !mode || !comparison?.open || daily?.id === id) return;
+    if (!mode || !comparison?.open || daily?.id === id || !canReplaceBoard()) return;
     // A row can age out while the table is open. Never substitute another date.
     const week = recentBoards(new Date());
     const selected = week.find((board) => board.id === id);
@@ -597,7 +603,7 @@ function main(): void {
   if (mode) {
     mode.value = "standard";
     mode.addEventListener("change", () => {
-      if (!boardAvailable) return syncBoardSelectors();
+      if (!canReplaceBoard()) return syncBoardSelectors();
       days = mode.value === "daily" ? recentBoards(new Date()) : [];
       daily = days[0];
       applyMode(false);
@@ -606,16 +612,13 @@ function main(): void {
   }
   preventHeldActivation(startOver);
   startOver?.addEventListener("click", () => {
-    if (!boardAvailable || daily || run.state.status !== "paused" || document.hidden || !document.hasFocus()) return;
+    if (daily || run.state.status !== "paused" || !canReplaceBoard()) return;
     restartBoard(true);
     focusBoardStart();
   });
   preventHeldActivation(replay);
   replay?.addEventListener("click", () => {
-    if (!boardAvailable || !daily) return;
-    // A queued activation can arrive before blur or after the tab was hidden.
-    // Pause the existing attempt before a restart can erase its moves and time.
-    if (document.hidden || !document.hasFocus()) return pause();
+    if (!daily || !canReplaceBoard()) return;
     restartBoard();
     replay.blur();
   });
