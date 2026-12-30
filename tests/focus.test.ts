@@ -311,3 +311,58 @@ it("pauses through a lost drawing surface and repaints the same board only when 
   expect(render.mock.calls[3][0]).toMatchObject({ status: "playing", snake: position });
   expect(render).toHaveBeenCalledTimes(4);
 });
+
+it("keeps the retry action available on a different board and clears it after saving", async () => {
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
+  const ui = {
+    game: canvas,
+    best: { textContent: "" },
+    unsavedRecord: { hidden: true },
+    pendingScores: { textContent: "" },
+    retryRecord: new EventTarget(),
+  };
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  }));
+  vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(7));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const values = new Map<string, string>();
+  let full = true;
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem(key: string, value: string) {
+      if (full) throw new Error("quota");
+      values.set(key, value);
+    },
+  });
+  const mod = await import("../src/records");
+  const records = mod.createRecords();
+  records.record("small", 7);
+  records.record("medium", 9, "2020-03-19");
+  const factory = vi.spyOn(mod, "createRecords").mockReturnValue(records);
+  try {
+    await import("../src/main");
+  } finally {
+    factory.mockRestore();
+  }
+  expect(ui.unsavedRecord.hidden).toBe(false);
+  expect(ui.pendingScores.textContent).toMatch(/^2 best scores /);
+  expect(ui.best.textContent).toBe("0");
+  const key = "snake.bestScore.small.normal";
+  values.set(key, "12");
+  page.dispatchEvent(Object.assign(new Event("storage"), { key, newValue: "12" }));
+  expect(ui.pendingScores.textContent).toMatch(/^1 best score /);
+  ui.retryRecord.dispatchEvent(new Event("click"));
+  expect(canvas.focus).not.toHaveBeenCalled();
+  full = false;
+  ui.retryRecord.dispatchEvent(new Event("click"));
+  expect(values.get("snake.bestScore.daily.2020-03-19")).toBe("9");
+  expect(ui.best.textContent).toBe("0");
+  expect(ui.unsavedRecord.hidden).toBe(true);
+  expect(canvas.focus).toHaveBeenCalledOnce();
+});

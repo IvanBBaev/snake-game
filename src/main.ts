@@ -172,16 +172,27 @@ function main(): void {
     showComparison();
   });
 
+  function showPending(): void {
+    const count = records.pendingCount;
+    if (unsaved) unsaved.hidden = count === 0;
+    const message = document.getElementById("pendingScores");
+    if (message) {
+      message.textContent = count
+        ? `${count} best score${count === 1 ? "" : "s"} saved in this tab only.`
+        : "";
+    }
+  }
+
   function showBest(best: number): void {
     // A clear in another tab removes the record, not this run's score.
     if (bestEl) bestEl.textContent = String(Math.max(best, run.state.score));
-    if (unsaved) unsaved.hidden = !records.unsaved(boardSize.id, daily?.id);
+    showPending();
     showComparison();
   }
 
   document.getElementById("retryRecord")?.addEventListener("click", () => {
-    if (!records.unsaved(boardSize.id, daily?.id)) return;
-    showBest(records.record(boardSize.id, 0, daily?.id));
+    if (!records.pendingCount) return;
+    showBest(records.retryAll(boardSize.id, daily?.id));
     if (unsaved?.hidden) {
       const target = run.state.status === "playing" ? canvas : resume;
       target?.focus({ preventScroll: true });
@@ -267,7 +278,10 @@ function main(): void {
     }
     const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
     if (best !== undefined) showBest(best);
-    else if (event.key?.startsWith("snake.bestScore.")) showComparison();
+    else if (event.key?.startsWith("snake.bestScore.")) {
+      showPending();
+      showComparison();
+    }
   });
   canvas.addEventListener("contextlost", () => {
     if (!boardAvailable) return;

@@ -201,3 +201,47 @@ it("labels unsaved and unreadable scores without retrying a write from the table
   expect(records.dailyBest("2026-03-05")).toBe("9 (tab only)");
   expect(values.size).toBe(1);
 });
+
+it("retries pending boards across speeds and past dates independently", () => {
+  const values = new Map<string, string>();
+  const fast = "snake.bestScore.medium.fast";
+  const old = "snake.bestScore.daily.2020-03-19";
+  const locked = "snake.bestScore.small.normal";
+  const removed = "snake.bestScore.large.normal";
+  let full = true;
+  let unreadable = true;
+  const setItem = vi.fn((key: string, value: string) => {
+    if (full) throw new Error("quota");
+    values.set(key, value);
+  });
+  vi.stubGlobal("localStorage", {
+    getItem(key: string) {
+      if (key === locked && unreadable) throw new Error("unavailable");
+      return values.get(key) ?? null;
+    },
+    setItem,
+  });
+  const records = createRecords();
+  records.record("medium", 5, "2020-03-19");
+  records.record("small", 6);
+  records.record("large", 3);
+  records.setSpeed("fast");
+  records.record("medium", 4);
+  expect(records.pendingCount).toBe(4);
+  records.refresh("medium", undefined, removed, null);
+  values.set(fast, "11");
+  full = false;
+  setItem.mockClear();
+
+  expect(records.retryAll("medium")).toBe(11);
+  expect(records.pendingCount).toBe(1);
+  expect(setItem.mock.calls).toEqual([[old, "5"]]);
+  expect(records.speed.id).toBe("fast");
+  expect(records.compare("small")[1]).toBe("6 (tab only)");
+  unreadable = false;
+  records.retryAll("medium");
+  records.retryAll("medium");
+  expect(records.pendingCount).toBe(0);
+  expect(setItem.mock.calls).toEqual([[old, "5"], [locked, "6"]]);
+  expect(values.has(removed)).toBe(false);
+});

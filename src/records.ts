@@ -57,6 +57,22 @@ export function createRecords() {
     return String(score) + (pending.has(key) && score > persisted ? " (tab only)" : "");
   }
 
+  function recordScore(key: string, score: number): number {
+    // A score can change in another tab before its storage event arrives.
+    const stored = read(key);
+    const best = Math.max(scores.get(key) ?? 0, scoreOf(stored));
+    const next = Number.isSafeInteger(score) && score > best ? score : best;
+    if (next > best || pending.has(key)) {
+      if (scoreOf(stored) >= next || (stored !== undefined && write(key, String(next)))) {
+        pending.delete(key);
+      } else {
+        pending.add(key);
+      }
+    }
+    scores.set(key, next);
+    return next;
+  }
+
   return {
     compare(boardId: string): string[] {
       return SPEEDS.map(({ id }) => display(scoreKey(boardId, undefined, id)));
@@ -76,21 +92,19 @@ export function createRecords() {
     unsaved(boardId: string, dailyId?: string): boolean {
       return pending.has(scoreKey(boardId, dailyId));
     },
+    get pendingCount() {
+      return pending.size;
+    },
     record(boardId: string, score: number, dailyId?: string): number {
-      const key = scoreKey(boardId, dailyId);
-      // A score can change in another tab before its storage event arrives.
-      const stored = read(key);
-      const best = Math.max(scores.get(key) ?? 0, scoreOf(stored));
-      const next = Number.isSafeInteger(score) && score > best ? score : best;
-      if (next > best || pending.has(key)) {
-        if (scoreOf(stored) >= next || (stored !== undefined && write(key, String(next)))) {
-          pending.delete(key);
-        } else {
-          pending.add(key);
-        }
+      return recordScore(scoreKey(boardId, dailyId), score);
+    },
+    retryAll(boardId: string, dailyId?: string): number {
+      // Include dates outside the recent list and every speed used in this tab.
+      const current = scoreKey(boardId, dailyId);
+      for (const key of pending) {
+        if (key !== current) recordScore(key, 0);
       }
-      scores.set(key, next);
-      return next;
+      return recordScore(current, 0);
     },
     // Never echo a storage event back to storage or change this tab's speed.
     refresh(
