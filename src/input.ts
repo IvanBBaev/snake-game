@@ -74,6 +74,9 @@ export function attachInput(
 ): () => void {
   const listener = (event: Event) => {
     const ke = event as KeyboardEvent;
+    if (ke.defaultPrevented || ke.altKey || ke.ctrlKey || ke.metaKey) return;
+    const target = ke.target as HTMLElement | null;
+    if (target?.closest?.("select, input, button, textarea, a, [contenteditable]")) return;
     const dir = codeToDirection(ke.code) ?? keyToDirection(ke.key);
     if (dir) {
       event.preventDefault();
@@ -82,7 +85,7 @@ export function attachInput(
     }
     if (isRestartCode(ke.code) || isRestartKey(ke.key)) {
       event.preventDefault();
-      handlers.onRestart();
+      if (!ke.repeat) handlers.onRestart();
     }
   };
   target.addEventListener("keydown", listener);

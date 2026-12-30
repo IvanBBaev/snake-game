@@ -54,6 +54,7 @@
         color: #8a909c;
       }
       #skin,
+      #resume,
       #size {
         background: #161922;
         color: #e6e6e6;
@@ -64,6 +65,7 @@
         cursor: pointer;
       }
       #skin:focus,
+      #resume:focus,
       #size:focus {
         outline: 2px solid var(--accent);
       }
@@ -99,7 +101,8 @@
       <label for="skin">Skin</label>
       <select id="skin"></select>
     </div>
-    <p id="hint">Arrows / WASD to move &middot; Space or Enter to restart</p>
+    <button id="resume" type="button" hidden>Resume</button>
+    <p id="hint" role="status">Arrows / WASD to move &middot; Space or Enter to restart</p>
     <p id="support">
       Enjoying it?
       <a href="https://ko-fi.com/ivanbbaev" target="_blank" rel="noopener noreferrer">&#9749; Support</a>

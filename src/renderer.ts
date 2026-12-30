@@ -69,7 +69,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ctx!.textAlign = "center";
     ctx!.fillStyle = skin.accent;
     ctx!.font = "bold 32px system-ui, sans-serif";
-    const title = state.status === "won" ? "You win!" : "Game over";
+    const paused = state.status === "paused";
+    const title = paused ? "Paused" : state.status === "won" ? "You win!" : "Game over";
     ctx!.fillText(title, canvas.width / 2, canvas.height / 2 - 16);
 
     ctx!.fillStyle = skin.text;
@@ -80,7 +81,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       canvas.height / 2 + 14,
     );
     ctx!.fillText(
-      "Press Space or Enter to restart",
+      paused ? "Press Space or Enter to resume" : "Press Space or Enter to restart",
       canvas.width / 2,
       canvas.height / 2 + 40,
     );

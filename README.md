@@ -26,7 +26,9 @@ npm test         # run the Vitest suite
 ## How to play
 
 - **Move:** Arrow keys or **WASD**.
-- **Restart:** **Space** or **Enter** after game over.
+- **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
+  window pauses the run until you choose to continue.
+- **Restart** with **Space** or **Enter** after game over.
 - Eat the food to grow and score; avoid the walls and your own tail.
 - A 180° reverse turn is ignored, so you can't instantly fold onto yourself.
 - Pick a **skin** from the dropdown — 6 color themes; your choice and best score
@@ -44,6 +46,7 @@ which type-checks, tests, builds, and publishes `dist/` to GitHub Pages. The Vit
 src/
   main.ts      # entry point: wires logic + renderer + input, runs the loop
   game.ts      # pure, deterministic game logic (no DOM)
+  run.ts       # active time, pause, resume and restart
   renderer.ts  # draws GameState to the canvas (never mutates state)
   input.ts     # keyboard events -> direction / restart commands
   skins.ts     # selectable color themes

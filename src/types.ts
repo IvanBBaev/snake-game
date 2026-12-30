@@ -8,7 +8,7 @@ export interface Point {
 /** Returns a float in [0, 1), same contract as Math.random. */
 export type RandomFn = () => number;
 
-export type GameStatus = "playing" | "gameover" | "won";
+export type GameStatus = "playing" | "paused" | "gameover" | "won";
 
 export interface GameConfig {
   /** Grid width in cells. Default 20. */

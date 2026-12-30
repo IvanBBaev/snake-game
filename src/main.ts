@@ -1,4 +1,4 @@
-import { createGame, setDirection, tick } from "./game";
+import { createRun } from "./run";
 import { attachInput } from "./input";
 import { createRenderer } from "./renderer";
 import { SKINS, DEFAULT_SKIN_ID, getSkin } from "./skins";
@@ -135,10 +135,13 @@ function main(): void {
   if (!canvas) throw new Error("Canvas #game not found");
 
   const renderer = createRenderer(canvas);
+  const resume = document.getElementById("resume") as HTMLButtonElement | null;
+  const hint = document.getElementById("hint");
+  const defaultHint = hint?.textContent ?? "";
 
   let boardSize = getBoardSize(loadSizeId());
-  let config = configFor(boardSize);
-  let state = createGame(config);
+  const run = createRun(configFor(boardSize));
+  let nextFrame: number | undefined;
   let best = loadBestScore();
   let skin = getSkin(loadSkinId());
 
@@ -150,31 +153,57 @@ function main(): void {
       skin = getSkin(skinSelect.value);
       saveSkinId(skin.id);
       applySkinChrome(skin);
-      renderer.render(state, skin);
+      renderer.render(run.state, skin);
       // Return focus to the game so arrow keys keep working.
       skinSelect.blur();
     });
   }
 
-  function updateHud(): void {
+  function draw(): void {
+    const { state } = run;
     if (scoreEl) scoreEl.textContent = String(state.score);
     if (state.score > best) {
       best = state.score;
       saveBestScore(best);
     }
     if (bestEl) bestEl.textContent = String(best);
+    const paused = state.status === "paused";
+    if (resume) resume.hidden = !paused;
+    const message = paused ? "Paused. Press Space or Enter to resume." : defaultHint;
+    if (hint && hint.textContent !== message) hint.textContent = message;
+    renderer.render(state, skin);
+    if (state.status === "playing" && nextFrame === undefined) {
+      nextFrame = requestAnimationFrame(frame);
+    }
   }
 
-  attachInput(window, {
-    onDirection: (dir) => {
-      state = setDirection(state, dir);
-    },
-    onRestart: () => {
-      if (state.status !== "playing") {
-        state = createGame(config);
-      }
-    },
+  function frame(now: number): void {
+    nextFrame = undefined;
+    run.frame(now, tickInterval(run.state));
+    draw();
+  }
+
+  function pause(): void {
+    if (run.state.status !== "playing") return;
+    if (nextFrame !== undefined) cancelAnimationFrame(nextFrame);
+    nextFrame = undefined;
+    run.pause();
+    draw();
+  }
+
+  function resumeOrRestart(): void {
+    if (document.hidden || !document.hasFocus() || run.state.status === "playing") return;
+    run.resumeOrRestart();
+    draw();
+  }
+
+  window.addEventListener("blur", pause);
+  window.addEventListener("pagehide", pause);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pause();
   });
+  resume?.addEventListener("click", resumeOrRestart);
+  attachInput(window, { onDirection: run.move, onRestart: resumeOrRestart });
 
   if (sizeSelect) {
     populateSizeSelect(sizeSelect, boardSize.id);
@@ -182,36 +211,15 @@ function main(): void {
       boardSize = getBoardSize(sizeSelect.value);
       saveSizeId(boardSize.id);
       // Changing the board size starts a fresh game on the new grid.
-      config = configFor(boardSize);
-      state = createGame(config);
-      updateHud();
-      renderer.render(state, skin);
+      run.changeBoard(configFor(boardSize));
+      draw();
       // Return focus to the game so arrow keys keep working.
       sizeSelect.blur();
     });
   }
 
-  let last = performance.now();
-  let accumulator = 0;
-
-  function frame(now: number): void {
-    accumulator += now - last;
-    last = now;
-
-    const interval = tickInterval(state);
-    while (accumulator >= interval) {
-      accumulator -= interval;
-      state = tick(state);
-    }
-
-    updateHud();
-    renderer.render(state, skin);
-    requestAnimationFrame(frame);
-  }
-
-  updateHud();
-  renderer.render(state, skin);
-  requestAnimationFrame(frame);
+  if (document.hidden || !document.hasFocus()) run.pause();
+  draw();
 }
 
 main();
