@@ -528,6 +528,12 @@ it("keeps the retry action available on a different board and clears it after sa
   }
   expect(ui.unsavedRecord.hidden).toBe(false);
   expect(ui.pendingScores.textContent).toMatch(/^2 best scores /);
+  const activation = (code: string, repeat: boolean) =>
+    ui.retryRecord.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { code, repeat }));
+  expect(activation("Enter", true)).toBe(false);
+  expect(activation("Space", true)).toBe(false);
+  expect(activation("Enter", false)).toBe(true);
+  expect(activation("Tab", true)).toBe(true);
   expect(ui.best.textContent).toBe("0");
   const key = "snake.bestScore.small.normal";
   values.set(key, "12");
@@ -541,6 +547,58 @@ it("keeps the retry action available on a different board and clears it after sa
   expect(ui.best.textContent).toBe("0");
   expect(ui.unsavedRecord.hidden).toBe(true);
   expect(canvas.focus).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { focused: true, lost: false, manual: false },
+  { focused: false, lost: false, manual: false },
+  { focused: true, lost: true, manual: false },
+  { focused: true, lost: true, manual: true },
+  { focused: true, lost: false, manual: false, comparing: true },
+])("keeps keyboard focus usable when the retry button disappears %o", async ({ focused, lost, manual, comparing = false }) => {
+  const page = new EventTarget();
+  const heading = Object.assign(new EventTarget(), { focus: vi.fn() });
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
+    resume: Object.assign(new EventTarget(), { hidden: true, disabled: false, focus: vi.fn() }),
+    scores: Object.assign(new EventTarget(), { open: false, querySelector: () => heading }),
+    unsavedRecord: { hidden: true },
+    retryRecord: new EventTarget(),
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    activeElement: null as EventTarget | null,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const key = "snake.bestScore.medium.normal";
+  const values = new Map([[key, "8"]]);
+  function update(newValue: string): void {
+    values.set(key, newValue);
+    page.dispatchEvent(Object.assign(new Event("storage"), { key, newValue }));
+  }
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(7));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem: (name: string, value: string) => values.set(name, value),
+  });
+  await import("../src/main");
+  update("4");
+  expect(ui.unsavedRecord.hidden).toBe(false);
+  doc.activeElement = focused ? ui.retryRecord : heading;
+  ui.scores.open = comparing;
+  if (lost) ui.game.dispatchEvent(new Event("contextlost"));
+  if (manual) ui.retryRecord.dispatchEvent(new Event("click"));
+  else update("10");
+  expect(ui.unsavedRecord.hidden).toBe(true);
+  expect(values.get(key)).toBe(manual ? "8" : "10");
+  expect(ui.game.focus).toHaveBeenCalledTimes(focused && !lost && !comparing ? 1 : 0);
+  expect(heading.focus).toHaveBeenCalledTimes(focused && (lost || comparing) ? 1 : 0);
+  expect(ui.resume.focus).not.toHaveBeenCalled();
 });
 
 it("updates the available dates without changing a paused daily board after midnight", async () => {

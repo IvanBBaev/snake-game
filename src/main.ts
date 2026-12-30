@@ -148,6 +148,8 @@ function main(): void {
   }
 
   const unsaved = document.getElementById("unsavedRecord");
+  const retryRecord = document.getElementById("retryRecord");
+  preventHeldActivation(retryRecord);
   const comparison = document.getElementById("scores") as HTMLDetailsElement | null;
   const comparisonHeading = comparison?.querySelector("summary") ?? null;
   preventHeldActivation(comparisonHeading);
@@ -253,7 +255,7 @@ function main(): void {
     showScores();
   });
 
-  function showScores(): void {
+  function showScores(afterRetry = false): void {
     // The table may be the first reader to notice another tab's changes.
     // Render it before the retry count and the current board's best.
     if (comparison?.open) renderComparison();
@@ -261,6 +263,10 @@ function main(): void {
     // A clear in another tab removes the record, not this run's score.
     if (bestEl) bestEl.textContent = String(Math.max(best, run.state.score));
     const count = records.pendingCount;
+    // Another tab can resolve the last pending record while the button
+    // has keyboard focus. Check before hiding it resets focus to the body.
+    const returnFocus = unsaved && !unsaved.hidden && count === 0 &&
+      (afterRetry || (retryRecord && document.activeElement === retryRecord));
     if (unsaved) unsaved.hidden = count === 0;
     const message = document.getElementById("pendingScores");
     if (message) {
@@ -268,16 +274,17 @@ function main(): void {
         ? `${count} best score${count === 1 ? "" : "s"} saved in this tab only.`
         : "";
     }
-  }
-
-  document.getElementById("retryRecord")?.addEventListener("click", () => {
-    if (!records.pendingCount) return;
-    records.retryAll(boardSize.id, daily?.id);
-    showScores();
-    if (unsaved?.hidden) {
-      const target = run.state.status === "playing" ? canvas : resume;
+    if (returnFocus) {
+      const target = !boardAvailable || comparison?.open ? comparisonHeading
+        : run.state.status === "playing" ? canvas : resume;
       target?.focus({ preventScroll: true });
     }
+  }
+
+  retryRecord?.addEventListener("click", () => {
+    if (!records.pendingCount) return;
+    records.retryAll(boardSize.id, daily?.id);
+    showScores(true);
   });
 
   function draw(): void {
