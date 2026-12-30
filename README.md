@@ -47,6 +47,10 @@ npm test         # run the Vitest suite
   locally. An older score without a board or speed appears separately.
   If a new best cannot be saved, it stays in this tab. Choose **Try saving
   again** before closing the tab. A higher score from another tab wins.
+- Open **Compare best scores** to see all nine size and speed combinations
+  and the last seven daily records. Opening the tables pauses a live run.
+  Closing them leaves it paused until you resume. Scores marked **tab only**
+  are still waiting to be saved.
 
 ## Daily board
 

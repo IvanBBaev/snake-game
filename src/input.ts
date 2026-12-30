@@ -77,7 +77,7 @@ export function attachInput(
     const ke = event as KeyboardEvent;
     if (ke.defaultPrevented || ke.isComposing || ke.altKey || ke.ctrlKey || ke.metaKey) return;
     const target = ke.target as HTMLElement | null;
-    if (target?.closest?.("select, input, button, textarea, a, [contenteditable]")) return;
+    if (target?.closest?.("select, input, button, summary, textarea, a, [contenteditable]")) return;
     const physical = codeToDirection(ke.code);
     const pause = ke.code === "KeyP" || (!physical && (ke.key === "p" || ke.key === "P"));
     if (pause && handlers.onPause) {

@@ -42,13 +42,28 @@ export function createRecords() {
   const pending = new Set<string>();
   let speed = speedFor(read("snake.speed") ?? null);
 
-  function scoreKey(boardId: string, dailyId?: string): string {
+  function scoreKey(boardId: string, dailyId?: string, speedId = speed.id): string {
     return dailyId
       ? `snake.bestScore.daily.${dailyId}`
-      : `snake.bestScore.${boardId}.${speed.id}`;
+      : `snake.bestScore.${boardId}.${speedId}`;
+  }
+
+  // Opening the comparison must not change speed or retry pending writes.
+  function display(key: string): string {
+    const saved = read(key);
+    const persisted = scoreOf(saved);
+    const score = Math.max(persisted, scores.get(key) ?? 0);
+    if (!score) return saved === undefined ? "Unavailable" : "—";
+    return String(score) + (pending.has(key) && score > persisted ? " (tab only)" : "");
   }
 
   return {
+    compare(boardId: string): string[] {
+      return SPEEDS.map(({ id }) => display(scoreKey(boardId, undefined, id)));
+    },
+    dailyBest(day: string): string {
+      return display(scoreKey("", day));
+    },
     get speed() {
       return speed;
     },

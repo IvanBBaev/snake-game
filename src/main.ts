@@ -138,10 +138,44 @@ function main(): void {
   }
 
   const unsaved = document.getElementById("unsavedRecord");
+  const comparison = document.getElementById("scores") as HTMLDetailsElement | null;
+  function showComparison(): void {
+    if (!comparison?.open) return;
+    function row(name: string, values: string[], header = false): HTMLTableRowElement {
+      const tr = document.createElement("tr");
+      const label = document.createElement("th");
+      label.scope = header ? "col" : "row";
+      label.textContent = name;
+      tr.appendChild(label);
+      for (const value of values) {
+        const cell = document.createElement(header ? "th" : "td");
+        if (header) cell.scope = "col";
+        cell.textContent = value;
+        tr.appendChild(cell);
+      }
+      return tr;
+    }
+    document.getElementById("standardHeading")?.replaceChildren(
+      row("Board", SPEEDS.map((speed) => speed.name), true),
+    );
+    document.getElementById("standardScores")?.replaceChildren(
+      ...BOARD_SIZES.map((size) => row(size.name, records.compare(size.id))),
+    );
+    document.getElementById("dailyScores")?.replaceChildren(
+      ...recentBoards(new Date()).map(({ id }) => row(id, [records.dailyBest(id)])),
+    );
+  }
+  comparison?.addEventListener("toggle", () => {
+    if (!comparison?.open) return;
+    pause();
+    showComparison();
+  });
+
   function showBest(best: number): void {
     // A clear in another tab removes the record, not this run's score.
     if (bestEl) bestEl.textContent = String(Math.max(best, run.state.score));
     if (unsaved) unsaved.hidden = !records.unsaved(boardSize.id, daily?.id);
+    showComparison();
   }
 
   document.getElementById("retryRecord")?.addEventListener("click", () => {
@@ -220,6 +254,7 @@ function main(): void {
     }
     const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
     if (best !== undefined) showBest(best);
+    else if (event.key?.startsWith("snake.bestScore.")) showComparison();
   });
   window.addEventListener("blur", pause);
   window.addEventListener("pagehide", pause);

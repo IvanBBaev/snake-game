@@ -164,3 +164,40 @@ it("does not overwrite unreadable records or restore a score after a clear", () 
   expect(records.record("large", 0)).toBe(0);
   expect(setItem).not.toHaveBeenCalled();
 });
+
+it("compares all speeds and dates without switching settings or writing scores", () => {
+  const values = storage();
+  values.set("snake.speed", "fast");
+  values.set("snake.bestScore", "70");
+  values.set("snake.bestScore.small.relaxed", "2");
+  values.set("snake.bestScore.small.fast", "4");
+  values.set("snake.bestScore.large.normal", "7");
+  values.set("snake.bestScore.daily.2026-03-05", "6");
+  const saved = new Map(values);
+  const records = createRecords();
+  expect(records.compare("small")).toEqual(["2", "—", "4"]);
+  expect(records.compare("medium")).toEqual(["—", "—", "—"]);
+  expect(records.compare("large")).toEqual(["—", "7", "—"]);
+  expect(records.dailyBest("2026-03-05")).toBe("6");
+  expect(records.dailyBest("2026-03-04")).toBe("—");
+  expect(records.speed.id).toBe("fast");
+  expect(values).toEqual(saved);
+});
+
+it("labels unsaved and unreadable scores without retrying a write from the table", () => {
+  const write = vi.fn();
+  vi.stubGlobal("localStorage", {
+    getItem() { throw new Error("offline"); }, setItem: write,
+  });
+  const records = createRecords();
+  records.record("medium", 5);
+  records.record("medium", 9, "2026-03-05");
+  expect(records.compare("medium")).toEqual(["Unavailable", "5 (tab only)", "Unavailable"]);
+  expect(records.dailyBest("2026-03-05")).toBe("9 (tab only)");
+  expect(write).not.toHaveBeenCalled();
+  const values = storage();
+  values.set("snake.bestScore.medium.normal", "8");
+  expect(records.compare("medium")).toEqual(["—", "8", "—"]);
+  expect(records.dailyBest("2026-03-05")).toBe("9 (tab only)");
+  expect(values.size).toBe(1);
+});

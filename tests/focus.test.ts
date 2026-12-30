@@ -191,3 +191,62 @@ it("turns once on activation, respects pause and preserves keyboard focus", () =
   expect(board.focus).toHaveBeenCalledOnce();
   expect(board.focus).toHaveBeenCalledWith({ preventScroll: true });
 });
+
+it("compares inactive boards without restarting and leaves native summary activation alone", async () => {
+  const page = new EventTarget();
+  const comparison = Object.assign(new EventTarget(), { open: false });
+  const canvas = Object.assign(new EventTarget(), { style: {} });
+  const tables = {
+    standardHeading: { replaceChildren: vi.fn() },
+    standardScores: { replaceChildren: vi.fn() },
+    dailyScores: { replaceChildren: vi.fn() },
+  };
+  const ui = { ...tables, game: canvas, scores: comparison };
+  type Cell = { tag: string; scope?: string; textContent?: string; children: Cell[] };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+    createElement(tag: string) {
+      const children: Cell[] = [];
+      return { tag, children, appendChild: (node: Cell) => children.push(node) };
+    },
+  });
+  const scores = new Map([["snake.bestScore.small.fast", "4"]]);
+  const write = vi.fn();
+  const schedule = vi.fn().mockReturnValue(7);
+  const cancel = vi.fn();
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => scores.get(key) ?? null,
+    setItem: write,
+  });
+  vi.stubGlobal("requestAnimationFrame", schedule);
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+  await import("../src/main");
+  expect(tables.standardScores.replaceChildren).not.toHaveBeenCalled();
+  comparison.open = true;
+  comparison.dispatchEvent(new Event("toggle"));
+  expect(cancel).toHaveBeenCalledWith(7);
+  const header = tables.standardHeading.replaceChildren.mock.calls[0][0] as Cell;
+  expect(header.children.map((cell) => cell.textContent)).toEqual(["Board", "Relaxed", "Normal", "Fast"]);
+  expect(header.children.every((cell) => cell.scope === "col")).toBe(true);
+  const rows = () => tables.standardScores.replaceChildren.mock.calls.slice(-1)[0] as Cell[];
+  expect(rows()).toHaveLength(3);
+  expect(rows()[0].children[0].scope).toBe("row");
+  expect(rows()[0].children[3].textContent).toBe("4");
+  expect(tables.dailyScores.replaceChildren.mock.calls[0]).toHaveLength(7);
+  scores.set("snake.bestScore.small.fast", "9");
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.small.fast", newValue: "9" }));
+  expect(rows()[0].children[3].textContent).toBe("9");
+  const enter = Object.assign(new Event("keydown", { cancelable: true }), { code: "Enter" });
+  Object.defineProperty(page, "closest", { value: (selector: string) => selector.includes("summary") ? page : null });
+  page.dispatchEvent(enter);
+  expect(enter.defaultPrevented).toBe(false);
+  comparison.open = false;
+  comparison.dispatchEvent(new Event("toggle"));
+  expect(schedule).toHaveBeenCalledTimes(1);
+  expect(write).not.toHaveBeenCalled();
+});

@@ -108,6 +108,7 @@
       #replay:focus,
       #retryRecord:focus,
       #pause:focus,
+      #scores summary:focus-visible,
       #game:focus-visible,
       #skin:focus,
       #swipe:focus,
@@ -139,6 +140,19 @@
       }
       #unsavedRecord { max-width: 94vw; text-align: center; }
       #retryRecord { min-height: 44px; }
+      #scores { width: min(94vw, 480px); text-align: center; }
+      #scores summary { color: var(--accent); cursor: pointer; padding: 0.6rem; }
+      #scores .tables { overflow-x: auto; }
+      #scores table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+        font-variant-numeric: tabular-nums;
+      }
+      #scores caption { font-weight: 600; padding: 0.75rem 0 0.35rem; }
+      #scores :is(th, td) { padding: 0.45rem 0.3rem; border-bottom: 1px solid #323948; }
+      #scores th[scope="row"] { text-align: left; font-weight: 400; }
+      #scores p { font-size: 0.85rem; color: #b7c1d2; }
       #support {
         font-size: 0.85rem;
         color: #8a909c;
@@ -202,6 +216,22 @@
       <button type="button" id="retryRecord">Try saving again</button>
     </div>
     <small id="previous" hidden></small>
+    <details id="scores">
+      <summary>Compare best scores</summary>
+      <div class="tables">
+        <table>
+          <caption>Standard boards by speed</caption>
+          <thead id="standardHeading"></thead>
+          <tbody id="standardScores"></tbody>
+        </table>
+        <table>
+          <caption>Recent daily boards</caption>
+          <thead><tr><th scope="col">Local date</th><th scope="col">Best</th></tr></thead>
+          <tbody id="dailyScores"></tbody>
+        </table>
+      </div>
+      <p>— means no points recorded. Tab-only scores disappear when you close this tab.</p>
+    </details>
     <p id="support">
       Enjoying it?
       <a href="https://ko-fi.com/ivanbbaev" target="_blank" rel="noopener noreferrer">&#9749; Support</a>
