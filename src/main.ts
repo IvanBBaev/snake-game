@@ -141,6 +141,8 @@ function main(): void {
   const unsaved = document.getElementById("unsavedRecord");
   const comparison = document.getElementById("scores") as HTMLDetailsElement | null;
   let comparisonDay: string | undefined;
+  let comparisonBoard: string | undefined;
+  const dailyCells = new Map<string, Element>();
   function showComparison(): void {
     if (!comparison?.open) return;
     function row(name: string, values: string[], header = false): HTMLTableRowElement {
@@ -164,10 +166,30 @@ function main(): void {
       ...BOARD_SIZES.map((size) => row(size.name, records.compare(size.id))),
     );
     const week = recentBoards(new Date());
+    // Other tabs can update a score while a player is using a row button.
+    // Keep the existing buttons, including focus, until the available days change.
+    if (comparisonDay === week[0].id && comparisonBoard === daily?.id) {
+      for (const [id, cell] of dailyCells) cell.textContent = records.dailyBest(id);
+      return;
+    }
     comparisonDay = week[0].id;
-    document.getElementById("dailyScores")?.replaceChildren(
-      ...week.map(({ id }) => row(id, [records.dailyBest(id)])),
-    );
+    comparisonBoard = daily?.id;
+    dailyCells.clear();
+    document.getElementById("dailyScores")?.replaceChildren(...week.map(({ id }) => {
+      const current = daily?.id === id;
+      const tr = row(id, [records.dailyBest(id), current ? "Current" : ""]);
+      dailyCells.set(id, tr.children[1]);
+      if (!current) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Choose";
+        button.setAttribute("aria-label", `Choose daily board for ${id}`);
+        preventHeldActivation(button);
+        button.addEventListener("click", () => chooseFromScores(id));
+        tr.children[2].appendChild(button);
+      }
+      return tr;
+    }));
   }
   comparison?.addEventListener("toggle", () => {
     if (!comparison?.open) return;
@@ -323,11 +345,11 @@ function main(): void {
   });
   attachInput(window, { onDirection: turn, onRestart: resumeOrRestart, onPause: pause });
 
-  function restartBoard(): void {
+  function restartBoard(startPaused = false): void {
     shownScore = -1;
     cancelSwipe();
     run.changeBoard(daily?.create ?? configFor(boardSize));
-    if (!boardAvailable || document.hidden || !document.hasFocus()) run.pause();
+    if (startPaused || !boardAvailable || document.hidden || !document.hasFocus()) run.pause();
     draw();
   }
 
@@ -401,24 +423,45 @@ function main(): void {
     restartBoard();
     canvas.focus({ preventScroll: true });
   });
+  function applyMode(startPaused: boolean): void {
+    if (chooser) chooser.hidden = !daily;
+    if (sizeSelect) {
+      sizeSelect.disabled = Boolean(daily);
+      sizeSelect.value = daily?.board.id ?? boardSize.id;
+    }
+    if (speedSelect) {
+      speedSelect.disabled = Boolean(daily);
+      speedSelect.value = daily?.speed.id ?? records.speed.id;
+    }
+    showDay();
+    if (replay) replay.hidden = !daily;
+    if (previous) previous.hidden = Boolean(daily) || !records.previousBest;
+    restartBoard(startPaused);
+  }
+  function chooseFromScores(id: string): void {
+    if (!mode || !comparison?.open || daily?.id === id) return;
+    // A row can age out while the table is open. Never substitute another date.
+    const week = recentBoards(new Date());
+    const selected = week.find((board) => board.id === id);
+    if (!selected) {
+      showComparison();
+      comparison.querySelector("summary")?.focus();
+      return;
+    }
+    comparison.open = false;
+    days = week;
+    daily = selected;
+    mode.value = "daily";
+    applyMode(true);
+    if (resume && !resume.disabled) resume.focus();
+    else canvas.focus();
+  }
   if (mode) {
     mode.value = "standard";
     mode.addEventListener("change", () => {
       days = mode.value === "daily" ? recentBoards(new Date()) : [];
       daily = days[0];
-      if (chooser) chooser.hidden = !daily;
-      if (sizeSelect) {
-        sizeSelect.disabled = Boolean(daily);
-        sizeSelect.value = daily?.board.id ?? boardSize.id;
-      }
-      if (speedSelect) {
-        speedSelect.disabled = Boolean(daily);
-        speedSelect.value = daily?.speed.id ?? records.speed.id;
-      }
-      showDay();
-      if (replay) replay.hidden = !daily;
-      if (previous) previous.hidden = Boolean(daily) || !records.previousBest;
-      restartBoard();
+      applyMode(false);
       mode.blur();
     });
   }
