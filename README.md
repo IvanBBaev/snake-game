@@ -50,7 +50,9 @@ npm test         # run the Vitest suite
   to that combination. Each speed gets faster every five points.
   A higher best on the same board updates in other open tabs, even while paused.
 - Choose one of six **skins**. The browser remembers the settings and best scores
-  locally. An older score without a board or speed appears separately.
+  locally. An older score without a board or speed appears separately
+  in Standard mode. Updating or clearing it in an older tab also updates
+  that label without assigning the score to any individual board.
   If a new best cannot be saved, it stays in this tab. Choose **Try saving all**
   before closing the tab to retry every pending board, speed and daily date,
   including dates outside the recent list. A higher score from another tab wins.

@@ -88,7 +88,9 @@ export function createRecords() {
       write("snake.speed", speed.id);
     },
     // The old record carries no board or speed information.
-    previousBest: scoreOf(read("snake.bestScore")),
+    get previousBest(): number {
+      return scoreOf(read("snake.bestScore"));
+    },
     unsaved(boardId: string, dailyId?: string): boolean {
       return pending.has(scoreKey(boardId, dailyId));
     },

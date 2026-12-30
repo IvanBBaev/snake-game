@@ -119,10 +119,13 @@ function main(): void {
   const records = createRecords();
   let shownScore = -1;
   const previous = document.getElementById("previous");
-  if (previous && records.previousBest > 0) {
-    previous.textContent = `Previous best across all boards: ${records.previousBest}`;
-    previous.hidden = false;
+  function showPrevious(): void {
+    if (!previous) return;
+    const best = daily ? 0 : records.previousBest;
+    previous.hidden = best === 0;
+    previous.textContent = best ? `Previous best across all boards: ${best}` : "";
   }
+  showPrevious();
   let skin = getSkin(loadSkinId());
 
   applySkinChrome(skin);
@@ -307,6 +310,9 @@ function main(): void {
     } catch {
       return; // Local storage access was revoked.
     }
+    // Older tabs can still update the original, unscoped score. It never
+    // belongs to a particular size, speed or daily board.
+    if (event.key === null || event.key === "snake.bestScore") showPrevious();
     const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
     if (best !== undefined) showBest(best);
     else if (event.key?.startsWith("snake.bestScore.")) {
@@ -436,7 +442,7 @@ function main(): void {
     }
     showDay();
     if (replay) replay.hidden = !daily;
-    if (previous) previous.hidden = Boolean(daily) || !records.previousBest;
+    showPrevious();
     restartBoard(startPaused);
   }
   function chooseFromScores(id: string): void {

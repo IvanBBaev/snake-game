@@ -111,7 +111,7 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   });
   const ui = {
     game: control(), mode: control(), size: control(), speed: control(),
-    dailyDate: control(), replay: control(), resume: control(), best: control(),
+    dailyDate: control(), replay: control(), resume: control(), best: control(), previous: control(),
   };
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
@@ -134,6 +134,11 @@ it("switches to a daily board without overwriting settings or resuming a paused 
     prefs.set(key, newValue);
     page.dispatchEvent(Object.assign(new Event("storage"), { key, newValue }));
   };
+  expect(ui.previous.hidden).toBe(true);
+  scoreChanged("snake.bestScore", "41");
+  expect(ui.previous.hidden).toBe(false);
+  expect(ui.previous.textContent).toContain("41");
+  expect(ui.best.textContent).toBe("0");
   scoreChanged("snake.bestScore.small.fast", "13");
   expect(ui.best.textContent).toBe("13");
   Object.defineProperty(page, "localStorage", {
@@ -152,6 +157,9 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.size.disabled && ui.speed.disabled).toBe(true);
   expect(ui.replay.hidden).toBe(false);
   expect(ui.best.textContent).toBe("0");
+  scoreChanged("snake.bestScore", "42");
+  expect(ui.previous.hidden).toBe(true);
+  expect(ui.previous.textContent).toBe("");
   scoreChanged("snake.bestScore.small.fast", "15");
   expect(ui.best.textContent).toBe("0");
   scoreChanged("snake.bestScore.daily." + ui.dailyDate.textContent.slice(-10), "7");
@@ -167,6 +175,18 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.size.value).toBe("small");
   expect(ui.speed.value).toBe("fast");
   expect(ui.best.textContent).toBe("15");
+  expect(ui.previous.textContent).toContain("42");
+  prefs.delete("snake.bestScore");
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore", newValue: "41" }));
+  expect(ui.previous.hidden).toBe(true);
+  expect(ui.previous.textContent).toBe("");
+  expect(ui.best.textContent).toBe("15");
+  scoreChanged("snake.bestScore", "43");
+  prefs.clear();
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: null, newValue: null }));
+  expect(ui.previous.hidden).toBe(true);
+  expect(ui.previous.textContent).toBe("");
+  expect(ui.best.textContent).toBe("0");
   expect(write).not.toHaveBeenCalled();
   expect(schedule).toHaveBeenCalledTimes(1);
   ui.resume.dispatchEvent(new Event("click"));
