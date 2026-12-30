@@ -89,7 +89,10 @@ npm test         # run the Vitest suite
 Choose **Review moves** after a collision or a win. The slider starts at the
 final move. Use the arrow keys or drag to see the position just before each of
 the last 32 moves, the direction taken and the outcome. The time shown is when
-the move took place. Press **Escape** on the slider or choose **Back to result**
+the move took place. Columns start at 1 on the left and rows at 1 at the top.
+The result shows the wall and last safe cell, or the body cell hit. The slider
+announces the destination for each move, including food and the final bite.
+Press **Escape** on the slider or choose **Back to result**
 to see the final board. The score and food sequence stay unchanged.
 The review stays in this tab until you restart, change boards or reload.
 

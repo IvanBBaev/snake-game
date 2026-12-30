@@ -111,22 +111,22 @@ export function setDirection(state: GameState, dir: Direction): GameState {
   return { ...state, nextDirection: dir };
 }
 
+/** Destination of the queued move, or null when it crosses a wall.
+ * Reviewing a recorded position must never sample the food generator. */
+export function moveTarget(state: GameState): Point | null {
+  const head = state.snake[0];
+  const delta = DELTAS[state.nextDirection];
+  const x = head.x + delta.x;
+  const y = head.y + delta.y;
+  return x < 0 || y < 0 || x >= state.width || y >= state.height ? null : { x, y };
+}
+
 /** Advance the game by one step. Pure: returns a new state. */
 export function tick(state: GameState): GameState {
   if (state.status !== "playing") return state;
-
   const direction = state.nextDirection;
-  const head = state.snake[0];
-  const delta = DELTAS[direction];
-  const newHead: Point = { x: head.x + delta.x, y: head.y + delta.y };
-
-  // Wall collision.
-  if (
-    newHead.x < 0 ||
-    newHead.y < 0 ||
-    newHead.x >= state.width ||
-    newHead.y >= state.height
-  ) {
+  const newHead = moveTarget(state);
+  if (!newHead) {
     return { ...state, direction, status: "gameover" };
   }
 

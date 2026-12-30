@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createGame, setDirection, tick, spawnFood } from "../src/game";
 import { BOARD_SIZES } from "../src/boards";
+import { describeMove } from "../src/review";
 import type { GameState, Point, RandomFn } from "../src/types";
 
 /** Deterministic random returning a fixed value. */
@@ -92,6 +93,7 @@ describe("tick", () => {
     });
     const next = tick(state);
     expect(next.status).toBe("gameover");
+    expect(describeMove(state, "collision")).toBe("Collision with the body at column 3, row 2");
   });
 
   it("allows moving into the cell the tail is vacating", () => {
@@ -209,4 +211,29 @@ it("does not map off-board or repeated points to a different free cell", () => {
   const body = [{ x: -1, y: 1 }, { x: 2, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }];
   expect(spawnFood(2, 2, body, constant(0))).toEqual({ x: 1, y: 0 });
   expect(spawnFood(2, 2, body, constant(0.5))).toEqual({ x: 0, y: 1 });
+});
+
+describe("move locations in a finished run", () => {
+  for (const [nextDirection, x, y, wall, col, row] of [
+    ["left", 0, 4, "left", 1, 5],
+    ["right", 11, 4, "right", 12, 5],
+    ["up", 7, 0, "top", 8, 1],
+    ["down", 7, 8, "bottom", 8, 9],
+  ] as const) {
+    it(`identifies the ${wall} boundary without displaying an unused cell`, () => {
+      const state = makeState({ width: 12, height: 9, snake: [{ x, y }], nextDirection });
+      expect(tick(state).status).toBe("gameover");
+      expect(describeMove(state, "collision")).toBe(`Collision with the ${wall} wall from column ${col}, row ${row}`);
+    });
+  }
+
+  it("uses the recorded turn and result without placing new food", () => {
+    const before = makeState({
+      nextDirection: "down", food: { x: 5, y: 6 },
+      random: () => { throw new Error("review must not advance food"); },
+    });
+    expect(describeMove(before, "ate")).toBe("Food collected at column 6, row 7");
+    expect(describeMove(before, "won")).toBe("Board cleared at column 6, row 7");
+    expect(describeMove(makeState(), "moved")).toBe("Moved to column 7, row 6");
+  });
 });

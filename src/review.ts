@@ -1,8 +1,19 @@
+import { moveTarget } from "./game";
 import { preventHeldActivation } from "./input";
 import { formatDuration, type createRun } from "./run";
 import type { GameState } from "./types";
 
 const RESULT = { moved: "Moved", ate: "Food collected", collision: "Collision", won: "Board cleared" };
+const WALL = { up: "top", down: "bottom", left: "left", right: "right" };
+
+export function describeMove(before: GameState, outcome: keyof typeof RESULT): string {
+  const target = moveTarget(before);
+  const position = target ?? before.snake[0];
+  const cell = `column ${position.x + 1}, row ${position.y + 1}`;
+  if (!target) return `Collision with the ${WALL[before.nextDirection]} wall from ${cell}`;
+  if (outcome === "collision") return `Collision with the body at ${cell}`;
+  return `${RESULT[outcome]} ${outcome === "moved" ? "to" : "at"} ${cell}`;
+}
 
 /** The preview only selects an existing snapshot. Game state and records always describe the final board. */
 export function createMoveReview(run: Pick<ReturnType<typeof createRun>, "review">, repaint: () => void) {
@@ -58,7 +69,7 @@ export function createMoveReview(run: Pick<ReturnType<typeof createRun>, "review
     slider.min = String(step.first);
     slider.max = String(step.last);
     slider.value = String(step.move);
-    const text = `Before move ${step.move} of ${step.last} · ${formatDuration(step.atMs)} · ${step.before.nextDirection} · ${RESULT[step.outcome]}`;
+    const text = `Before move ${step.move} of ${step.last} · ${formatDuration(step.atMs)} · ${step.before.nextDirection} · ${describeMove(step.before, step.outcome)}`;
     slider.setAttribute("aria-valuetext", text);
     caption.textContent = text;
     return step.before;

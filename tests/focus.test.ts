@@ -1003,10 +1003,13 @@ it("reviews a completed run without replaying it, changing records or losing the
   expect(ui.reviewMove.focus).toHaveBeenCalledOnce();
   expect([ui.reviewMove.min, ui.reviewMove.max, ui.reviewMove.value]).toEqual(["1", "10", "10"]);
   expect(ui.reviewCaption.textContent).toMatch(/Before move 10 of 10 .*right .*Collision/);
+  expect(summary).toContain("Collision with the right wall from column 20, row 11");
+  expect(ui.reviewCaption.textContent).toContain("Collision with the right wall from column 20, row 11");
   expect(latest().snake[0].x).toBe(19);
   ui.reviewMove.value = "1";
   ui.reviewMove.dispatchEvent(new Event("input"));
   expect(latest()).toBe(initial);
+  expect(ui.reviewCaption.textContent).toContain("column 12, row 11");
   expect(ui.reviewMove.setAttribute).toHaveBeenCalledWith("aria-valuetext", ui.reviewCaption.textContent);
 
   canvas.dispatchEvent(new Event("contextlost"));
