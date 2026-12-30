@@ -476,3 +476,36 @@ it("does not simulate a late background frame before the browser delivers blur",
   expect(render.mock.calls[3][0]).toMatchObject({ status: "paused", snake });
   expect(frames).toHaveLength(4);
 });
+
+it("lets a fresh key cancel a held swipe without swallowing the next gesture", async () => {
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, setPointerCapture: vi.fn() });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => id === "game" ? canvas : null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  await import("../src/main");
+  const point = (type: string, x: number, y: number) => {
+    canvas.dispatchEvent(Object.assign(new Event(type), {
+      pointerId: 7, isPrimary: true, button: 0, clientX: x, clientY: y,
+    }));
+  };
+  frames.shift()!(0);
+  point("pointerdown", 50, 50);
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "ArrowUp" }));
+  point("pointerup", 50, 95);
+  frames.shift()!(120);
+  expect(render.mock.calls.slice(-1)[0][0].direction).toBe("up");
+
+  point("pointerdown", 50, 50);
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "ArrowUp", repeat: true }));
+  point("pointerup", 5, 50);
+  frames.shift()!(240);
+  expect(render.mock.calls.slice(-1)[0][0].direction).toBe("left");
+});

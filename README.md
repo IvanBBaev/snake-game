@@ -29,6 +29,7 @@ npm test         # run the Vitest suite
   **WASD** or a swipe. Tap a direction once per turn. The buttons are disabled
   while paused and after the game ends. For swipes, choose a minimum
   distance of 12, 24 or 48 pixels. Only a completed swipe turns the snake.
+  A direction key or button cancels any swipe still in progress.
   Tap once per turn. Holding a key cannot override a later turn.
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or

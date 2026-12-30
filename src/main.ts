@@ -6,7 +6,7 @@ import { attachSwipes } from "./swipe";
 import { attachInput, attachTurnButtons, preventHeldActivation } from "./input";
 import { createRenderer } from "./renderer";
 import { SKINS, DEFAULT_SKIN_ID, getSkin } from "./skins";
-import type { GameConfig } from "./types";
+import type { Direction, GameConfig } from "./types";
 import type { Skin } from "./skins";
 
 const SKIN_KEY = "snake.skin";
@@ -108,13 +108,13 @@ function main(): void {
     () => run.state.status === "playing",
     run.move,
   );
-  const turns = document.getElementById("turns") as HTMLFieldSetElement | null;
-  if (turns) {
-    attachTurnButtons(turns, canvas, (direction) => {
-      cancelSwipe();
-      run.move(direction);
-    });
+  function turn(direction: Direction): void {
+    // A gesture begun before this command cannot steer on a later release.
+    cancelSwipe();
+    run.move(direction);
   }
+  const turns = document.getElementById("turns") as HTMLFieldSetElement | null;
+  if (turns) attachTurnButtons(turns, canvas, turn);
   const records = createRecords();
   let shownScore = -1;
   const previous = document.getElementById("previous");
@@ -318,7 +318,7 @@ function main(): void {
     resumeOrRestart();
     if (run.state.status === "playing") canvas.focus({ preventScroll: true });
   });
-  attachInput(window, { onDirection: run.move, onRestart: resumeOrRestart, onPause: pause });
+  attachInput(window, { onDirection: turn, onRestart: resumeOrRestart, onPause: pause });
 
   function restartBoard(): void {
     shownScore = -1;
