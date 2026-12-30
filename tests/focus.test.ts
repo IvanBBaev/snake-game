@@ -1148,6 +1148,39 @@ it("freezes the comparison before a delayed toggle and closes it only on an expl
   expect(resume.hidden).toBe(false);
 });
 
+it("keeps the run paused when two quick score clicks produce only a closed toggle", async () => {
+  const page = new EventTarget();
+  const heading = new EventTarget();
+  const scores = Object.assign(new EventTarget(), { open: false, querySelector: () => heading });
+  const game = Object.assign(new EventTarget(), { style: {} });
+  const ui = { game, scores };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const schedule = vi.fn().mockReturnValue(7);
+  const cancel = vi.fn();
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", schedule);
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+  await import("../src/main");
+  const initial = render.mock.calls[0][0];
+  // Native summary activation flips open after each click, before the queued toggle.
+  for (const open of [true, false]) {
+    expect(heading.dispatchEvent(new Event("click", { cancelable: true }))).toBe(true);
+    scores.open = open;
+  }
+  scores.dispatchEvent(new Event("toggle"));
+  expect(cancel).toHaveBeenCalledWith(7);
+  expect(render.mock.calls.slice(-1)[0][0]).toEqual({ ...initial, status: "paused" });
+  expect(schedule).toHaveBeenCalledOnce();
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "Enter" }));
+  expect(schedule).toHaveBeenCalledTimes(2);
+  expect(render.mock.calls.slice(-1)[0][0]).toEqual(initial);
+});
+
 it("pauses on screen rotation, discards the old gesture and waits for a new action", async () => {
   const orientation = new EventTarget();
   const page = Object.assign(new EventTarget(), { screen: { orientation } });

@@ -239,6 +239,11 @@ function main(): void {
       target?.focus({ preventScroll: true });
     }
   }
+  // Two quick activations can coalesce into one closed toggle before the
+  // next frame. The closing click still sees the open table.
+  comparisonHeading?.addEventListener("click", () => {
+    if (comparison?.open) pause();
+  });
   comparison?.addEventListener("keydown", (event) => {
     if (!comparison?.open || event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
