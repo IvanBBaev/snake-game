@@ -39,8 +39,9 @@ npm test         # run the Vitest suite
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
   window pauses the run until you choose to continue. A key press or
   swipe that arrives after focus is lost cannot steer the resumed game.
-  A gap of a second
-  or more between frames, such as waking a laptop, also pauses the game
+  When the browser reports a screen rotation, the game pauses and drops
+  the unfinished swipe. Resizing the window alone keeps the game running.
+  A gap of a second or more between frames, such as waking a laptop, also pauses the game
   before the snake moves. The gap does not count towards survival time.
   If the browser loses the drawing surface, play also stops. Board changes
   and replay are unavailable until it returns, including from the score table.

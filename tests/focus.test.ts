@@ -918,3 +918,45 @@ it("freezes the comparison before a delayed toggle and closes it only on an expl
   expect(scores.open).toBe(false);
   expect(resume.hidden).toBe(false);
 });
+
+it("pauses on screen rotation, discards the old gesture and waits for a new action", async () => {
+  const orientation = new EventTarget();
+  const page = Object.assign(new EventTarget(), { screen: { orientation } });
+  const canvas = Object.assign(new EventTarget(), { style: {}, setPointerCapture: vi.fn() });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => id === "game" ? canvas : null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  const cancel = vi.fn();
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+  await import("../src/main");
+  const point = (type: string, y: number) => {
+    canvas.dispatchEvent(Object.assign(new Event(type), {
+      pointerId: 7, isPrimary: true, button: 0, clientX: 50, clientY: y,
+    }));
+  };
+  const last = () => render.mock.calls.slice(-1)[0][0];
+  const initial = last();
+  page.dispatchEvent(new Event("resize"));
+  expect(last()).toBe(initial);
+  point("pointerdown", 50);
+  orientation.dispatchEvent(new Event("change"));
+  orientation.dispatchEvent(new Event("change"));
+  page.dispatchEvent(new Event("focus"));
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(last()).toEqual({ ...initial, status: "paused" });
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "Enter" }));
+  point("pointerup", 5);
+  frames[1](1000);
+  frames[2](1120);
+  expect(last()).toMatchObject({ status: "playing", direction: initial.direction });
+  point("pointerdown", 50);
+  point("pointerup", 100);
+  frames[3](1240);
+  expect(last().direction).toBe("down");
+});

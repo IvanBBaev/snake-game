@@ -398,6 +398,9 @@ function main(): void {
   });
   window.addEventListener("blur", pause);
   window.addEventListener("pagehide", pause);
+  // A rotation can keep the tab focused while changing the coordinate
+  // system under a held swipe. A resize alone need not interrupt play.
+  window.screen?.orientation?.addEventListener("change", pause);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
     else refreshDays();
