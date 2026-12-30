@@ -3,7 +3,7 @@ import { dailyBoard, recentBoards } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun, formatDuration } from "./run";
 import { attachSwipes } from "./swipe";
-import { attachInput, attachTurnButtons } from "./input";
+import { attachInput, attachTurnButtons, preventHeldActivation } from "./input";
 import { createRenderer } from "./renderer";
 import { SKINS, DEFAULT_SKIN_ID, getSkin } from "./skins";
 import type { GameConfig } from "./types";
@@ -248,6 +248,11 @@ function main(): void {
   function frame(now: number): void {
     nextFrame = undefined;
     if (!boardAvailable || run.state.status !== "playing") return;
+    // A queued frame may arrive before the focus or visibility event.
+    if (document.hidden || !document.hasFocus()) {
+      pause();
+      return;
+    }
     const before = run.state;
     run.frame(now, intervalFor);
     // Between steps the board is identical. Keep measuring time without
@@ -302,6 +307,8 @@ function main(): void {
     if (document.hidden) pause();
     else refreshDays();
   });
+  preventHeldActivation(pauseButton);
+  preventHeldActivation(resume);
   pauseButton?.addEventListener("click", () => {
     if (run.state.status !== "playing") return;
     pause();
@@ -317,7 +324,7 @@ function main(): void {
     shownScore = -1;
     cancelSwipe();
     run.changeBoard(daily?.create ?? configFor(boardSize));
-    if (!boardAvailable) run.pause();
+    if (!boardAvailable || document.hidden || !document.hasFocus()) run.pause();
     draw();
   }
 
@@ -409,6 +416,7 @@ function main(): void {
       mode.blur();
     });
   }
+  preventHeldActivation(replay);
   replay?.addEventListener("click", () => {
     if (!daily) return;
     restartBoard();

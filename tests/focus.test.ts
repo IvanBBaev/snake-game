@@ -79,6 +79,14 @@ it("requires a fresh resume action after blur, page hide or lost visibility", as
   pause.dispatchEvent(new Event("click"));
   expect(button.focus).toHaveBeenCalledOnce();
   expect(pause.hidden).toBe(true);
+  for (const control of [button, pause]) {
+    const key = (code: string, repeat: boolean) =>
+      control.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { code, repeat }));
+    expect(key("Enter", true)).toBe(false);
+    expect(key("NumpadEnter", true)).toBe(false);
+    expect(key("Enter", false)).toBe(true);
+    expect(key("Tab", true)).toBe(true);
+  }
   press("KeyP");
   expect(schedule).toHaveBeenCalledTimes(4);
   press("Space");
@@ -437,4 +445,34 @@ it("updates the available dates without changing a paused daily board after midn
   expect(ui.resume.textContent).toBe("Resume");
   expect(schedule).toHaveBeenCalledOnce();
   expect(write).not.toHaveBeenCalled();
+});
+
+it("does not simulate a late background frame before the browser delivers blur", async () => {
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: vi.fn(() => true),
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => id === "game" ? canvas : null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  await import("../src/main");
+  const snake = render.mock.calls[0][0].snake;
+  frames[0](0);
+  doc.hasFocus.mockReturnValue(false);
+  frames[1](30_000);
+  expect(render.mock.calls[1][0]).toMatchObject({ status: "paused", snake });
+  doc.hasFocus.mockReturnValue(true);
+  page.dispatchEvent(new Event("focus"));
+  expect(frames).toHaveLength(2);
+  page.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space" }));
+  frames[2](60_000);
+  doc.hidden = true;
+  frames[3](90_000);
+  expect(render.mock.calls[3][0]).toMatchObject({ status: "paused", snake });
+  expect(frames).toHaveLength(4);
 });

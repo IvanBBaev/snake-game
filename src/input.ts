@@ -102,6 +102,13 @@ export function attachInput(
   return () => target.removeEventListener("keydown", listener);
 }
 
+/** Moving focus from Pause to Resume must not turn a held Enter into a new click. */
+export function preventHeldActivation(button: HTMLElement | null): void {
+  button?.addEventListener("keydown", (event) => {
+    if (event.repeat && (isRestartCode(event.code) || isRestartKey(event.key))) event.preventDefault();
+  });
+}
+
 /** Native buttons also work with switch controls and keyboard activation. */
 export function attachTurnButtons(
   pad: HTMLFieldSetElement,
@@ -109,7 +116,9 @@ export function attachTurnButtons(
   onTurn: (dir: Direction) => void,
 ): void {
   for (const dir of ["left", "up", "down", "right"] as const) {
-    pad.querySelector<HTMLButtonElement>(`#turn-${dir}`)?.addEventListener("click", (event) => {
+    const button = pad.querySelector<HTMLButtonElement>(`#turn-${dir}`);
+    preventHeldActivation(button);
+    button?.addEventListener("click", (event) => {
       if (pad.disabled) return;
       onTurn(dir);
       // A pointer player can switch to arrow keys without tabbing back.
