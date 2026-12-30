@@ -56,7 +56,8 @@ npm test         # run the Vitest suite
   saves leave a lower record in storage, the higher score is marked **tab only**
   for retry. Removing a score or clearing storage discards that pending record.
 - Open **Compare best scores** to see all nine size and speed combinations
-  and the last seven daily records. Opening the tables pauses a live run.
+  and the last seven daily records. The dates follow your local calendar when
+  you return to the tab, including in Standard mode. Opening the tables pauses a live run.
   Closing them leaves it paused until you resume. Scores marked **tab only**
   are still waiting to be saved.
 

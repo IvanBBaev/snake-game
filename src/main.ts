@@ -140,6 +140,7 @@ function main(): void {
 
   const unsaved = document.getElementById("unsavedRecord");
   const comparison = document.getElementById("scores") as HTMLDetailsElement | null;
+  let comparisonDay: string | undefined;
   function showComparison(): void {
     if (!comparison?.open) return;
     function row(name: string, values: string[], header = false): HTMLTableRowElement {
@@ -162,8 +163,10 @@ function main(): void {
     document.getElementById("standardScores")?.replaceChildren(
       ...BOARD_SIZES.map((size) => row(size.name, records.compare(size.id))),
     );
+    const week = recentBoards(new Date());
+    comparisonDay = week[0].id;
     document.getElementById("dailyScores")?.replaceChildren(
-      ...recentBoards(new Date()).map(({ id }) => row(id, [records.dailyBest(id)])),
+      ...week.map(({ id }) => row(id, [records.dailyBest(id)])),
     );
   }
   comparison?.addEventListener("toggle", () => {
@@ -377,14 +380,17 @@ function main(): void {
     date.textContent = daily ? `Daily board · ${daily.id}` : "";
   }
   function refreshDays(): void {
-    if (!daily) return;
+    if (!daily && !comparison?.open) return;
     const today = new Date();
-    if (days[0]?.id === dailyBoard(today).id) return;
-    days = recentBoards(today);
-    showDay();
-    showComparison();
+    const id = dailyBoard(today).id;
+    if (daily && days[0]?.id !== id) {
+      days = recentBoards(today);
+      showDay();
+    }
+    if (comparison?.open && comparisonDay !== id) showComparison();
   }
   window.addEventListener("focus", refreshDays);
+  window.addEventListener("pageshow", refreshDays);
   daySelect?.addEventListener("focus", refreshDays);
   daySelect?.addEventListener("change", () => {
     if (!daily) return;

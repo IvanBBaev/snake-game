@@ -204,6 +204,8 @@ it("turns once on activation, respects pause and preserves keyboard focus", () =
 });
 
 it("compares inactive boards without restarting and leaves native summary activation alone", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 31, 23, 55));
   const page = new EventTarget();
   const comparison = Object.assign(new EventTarget(), { open: false });
   const canvas = Object.assign(new EventTarget(), { style: {} });
@@ -248,7 +250,16 @@ it("compares inactive boards without restarting and leaves native summary activa
   expect(rows()).toHaveLength(3);
   expect(rows()[0].children[0].scope).toBe("row");
   expect(rows()[0].children[3].textContent).toBe("4");
-  expect(tables.dailyScores.replaceChildren.mock.calls[0]).toHaveLength(7);
+  const week = () => tables.dailyScores.replaceChildren.mock.calls.slice(-1)[0] as Cell[];
+  expect(week()).toHaveLength(7);
+  expect(week()[0].children[0].textContent).toBe("2026-12-31");
+  vi.setSystemTime(new Date(2027, 0, 1, 0, 2));
+  page.dispatchEvent(new Event("pageshow"));
+  expect(week()[0].children[0].textContent).toBe("2027-01-01");
+  expect(week()[6].children[0].textContent).toBe("2026-12-26");
+  const refreshes = tables.dailyScores.replaceChildren.mock.calls.length;
+  page.dispatchEvent(new Event("focus"));
+  expect(tables.dailyScores.replaceChildren).toHaveBeenCalledTimes(refreshes);
   scores.set("snake.bestScore.small.fast", "9");
   page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.small.fast", newValue: "9" }));
   expect(rows()[0].children[3].textContent).toBe("9");
