@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { attachInput } from "../src/input";
 import { attachSwipes, swipeDirection, swipeDistance } from "../src/swipe";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 function setup() {
   const capture = vi.fn();
-  const canvas = Object.assign(new EventTarget(), { setPointerCapture: capture });
-  const select = Object.assign(new EventTarget(), { value: "" });
+  const ownerDocument = { activeElement: null as EventTarget | null };
+  const canvas = Object.assign(new EventTarget(), { setPointerCapture: capture, focus: vi.fn() });
+  canvas.focus.mockImplementation(() => { ownerDocument.activeElement = canvas; });
+  const select = Object.assign(new EventTarget(), { value: "", ownerDocument });
   const move = vi.fn();
   let active = true;
   const cancel = attachSwipes(
@@ -20,7 +23,7 @@ function setup() {
       clientX: x, clientY: y, pointerId: id, isPrimary: id === 1, button: 0, ...input,
     }));
   }
-  return { capture, select, send, move, cancel, pause: () => { active = false; } };
+  return { capture, canvas, select, send, move, cancel, pause: () => { active = false; } };
 }
 
 describe("swipes", () => {
@@ -54,6 +57,37 @@ describe("swipes", () => {
     send("pointerup", 30, 50);
     expect(move).toHaveBeenCalledTimes(1);
     expect(move).toHaveBeenCalledWith("left");
+  });
+
+  it("restores keyboard steering after a swipe distance choice only during play", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+    const { canvas, select, move, pause } = setup();
+    const doc = select.ownerDocument;
+    const page = Object.assign(new EventTarget(), {
+      closest: () => doc.activeElement === select ? select : null,
+    });
+    const onPause = vi.fn();
+    const detach = attachInput(page as unknown as Window, { onDirection: move, onPause, onRestart: vi.fn() });
+    const press = (code: string) => page.dispatchEvent(Object.assign(new Event("keydown"), { code }));
+    doc.activeElement = select;
+    press("ArrowUp");
+    expect(move).not.toHaveBeenCalled();
+    select.value = "48";
+    select.dispatchEvent(new Event("change"));
+    expect(canvas.focus).toHaveBeenCalledWith({ preventScroll: true });
+    press("ArrowUp");
+    press("KeyP");
+    expect(move).toHaveBeenCalledWith("up");
+    expect(onPause).toHaveBeenCalledOnce();
+    detach();
+
+    doc.activeElement = new EventTarget();
+    select.dispatchEvent(new Event("change"));
+    pause();
+    doc.activeElement = select;
+    select.dispatchEvent(new Event("change"));
+    expect(canvas.focus).toHaveBeenCalledOnce();
+    expect(doc.activeElement).toBe(select);
   });
 
   it("discards interrupted and multi-touch gestures and ignores paused input", () => {

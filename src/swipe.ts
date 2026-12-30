@@ -42,6 +42,11 @@ export function attachSwipes(
       } catch {
         // Keep the new threshold for this session.
       }
+      // The focused picker owns arrows and P. Return steering to a live
+      // board only if the player has not already moved to another control.
+      if (select.ownerDocument.activeElement === select && active()) {
+        canvas.focus({ preventScroll: true });
+      }
     });
   }
   canvas.addEventListener("pointerdown", (event) => {
