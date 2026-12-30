@@ -494,8 +494,12 @@ function main(): void {
   daySelect?.addEventListener("change", () => {
     if (!boardAvailable) return syncBoardSelectors();
     if (!daily) return;
-    const selected = days.find((entry) => entry.id === daySelect.value);
-    if (!selected || selected.id === daily.id) return;
+    // A native picker may stay open past midnight without another focus
+    // event. Keep the requested date, not the index of its old option.
+    const requested = daySelect.value;
+    refreshDays();
+    const selected = days.find((entry) => entry.id === requested);
+    if (!selected || selected.id === daily.id) return syncBoardSelectors();
     daily = selected;
     showDay();
     restartBoard();

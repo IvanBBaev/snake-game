@@ -568,7 +568,16 @@ it("updates the available dates without changing a paused daily board after midn
   expect(choices()[0]).toBe("2026-12-31");
   page.dispatchEvent(new Event("blur"));
   const paints = render.mock.calls.length;
+  // A stale native selection arrives before window or picker focus.
+  expect(choices()[6]).toBe("2026-12-25");
   vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+  picker.value = "2026-12-25";
+  picker.dispatchEvent(new Event("change"));
+  expect(choices()).not.toContain("2026-12-25");
+  expect(picker.value).toBe("2026-12-31");
+  expect(ui.dailyDate.textContent).toBe("Daily board · 2026-12-31");
+  expect(render.mock.calls).toHaveLength(paints);
+  expect(ui.game.focus).not.toHaveBeenCalled();
   page.dispatchEvent(new Event("focus"));
   expect(choices()).toHaveLength(7);
   expect(choices()[0]).toBe("2027-01-01");
@@ -591,9 +600,12 @@ it("updates the available dates without changing a paused daily board after midn
   expect(picker.value).toBe("2026-12-31");
   ui.game.dispatchEvent(new Event("contextrestored"));
   expect(ui.dailyDate.textContent).toBe("Daily board · 2026-12-31");
+  vi.setSystemTime(new Date(2027, 0, 13, 0, 1));
   picker.value = "2027-01-12";
   picker.dispatchEvent(new Event("change"));
   expect(choices()).toHaveLength(7);
+  expect(choices()[0]).toBe("2027-01-13");
+  expect(picker.value).toBe("2027-01-12");
   expect(choices()).not.toContain("2026-12-31");
   expect(ui.dailyDate.textContent).toBe("Daily board · 2027-01-12");
   expect(ui.best.textContent).toBe("0");
