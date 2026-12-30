@@ -42,12 +42,12 @@ const RESTART_KEYS = new Set([" ", "Spacebar", "Enter"]);
 
 /** Map a physical key code (event.code) to a Direction, or null. */
 export function codeToDirection(code: string): Direction | null {
-  return CODE_TO_DIRECTION[code] ?? null;
+  return Object.prototype.hasOwnProperty.call(CODE_TO_DIRECTION, code) ? CODE_TO_DIRECTION[code] : null;
 }
 
 /** Pure mapping from a KeyboardEvent.key to a Direction (or null). Fallback. */
 export function keyToDirection(key: string): Direction | null {
-  return KEY_TO_DIRECTION[key] ?? null;
+  return Object.prototype.hasOwnProperty.call(KEY_TO_DIRECTION, key) ? KEY_TO_DIRECTION[key] : null;
 }
 
 export function isRestartCode(code: string): boolean {
@@ -78,16 +78,19 @@ export function attachInput(
     if (ke.defaultPrevented || ke.isComposing || ke.altKey || ke.ctrlKey || ke.metaKey) return;
     const target = ke.target as HTMLElement | null;
     if (target?.closest?.("select, input, button, textarea, a, [contenteditable]")) return;
-    const pause = ke.code === "KeyP" || ke.key === "p" || ke.key === "P";
+    const physical = codeToDirection(ke.code);
+    const pause = ke.code === "KeyP" || (!physical && (ke.key === "p" || ke.key === "P"));
     if (pause && handlers.onPause) {
       event.preventDefault();
       if (!ke.repeat) handlers.onPause();
       return;
     }
-    const dir = codeToDirection(ke.code) ?? keyToDirection(ke.key);
+    const dir = physical ?? keyToDirection(ke.key);
     if (dir) {
+      // The snake moves continuously. OS key repeat must not cancel a more
+      // recent turn or turn again after a pause or restart.
       event.preventDefault();
-      handlers.onDirection(dir);
+      if (!ke.repeat) handlers.onDirection(dir);
       return;
     }
     if (isRestartCode(ke.code) || isRestartKey(ke.key)) {

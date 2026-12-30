@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOARD_SIZES } from "../src/boards";
 import { createRun } from "../src/run";
+import { attachInput } from "../src/input";
 
 describe.each(BOARD_SIZES)("rapid input on $id", ({ width, height }) => {
   const x = Math.floor(width / 2);
@@ -20,6 +21,38 @@ describe.each(BOARD_SIZES)("rapid input on $id", ({ width, height }) => {
     run.frame(240, 120);
     expect(run.state.snake[0]).toEqual({ x: x - 1, y: y - 1 });
     expect(run.state.status).toBe("playing");
+  });
+
+  it("does not undo a new turn when an earlier key repeats", () => {
+    const run = setup();
+    const page = new EventTarget();
+    const detach = attachInput(page as Window, {
+      onDirection: run.move, onRestart: run.resumeOrRestart, onPause: run.pause,
+    });
+    const key = (code: string, value: string, repeat = false) => {
+      const event = new Event("keydown", { cancelable: true });
+      page.dispatchEvent(Object.assign(event, { code, key: value, repeat }));
+      return event.defaultPrevented;
+    };
+
+    run.frame(0, 120);
+    expect(key("ArrowRight", "ArrowRight")).toBe(true);
+    expect(key("KeyW", "p")).toBe(true); // Physical movement beats a layout-specific shortcut.
+    expect(key("ArrowRight", "ArrowRight", true)).toBe(true);
+    run.frame(120, 120);
+    expect(run.state.snake[0]).toEqual({ x, y: y - 1 });
+    key("KeyP", "p");
+    key("Space", " ");
+    run.frame(200, 120);
+    key("", "d", true);
+    run.frame(320, 120);
+    expect(run.state.snake[0]).toEqual({ x, y: y - 2 });
+    expect(key("constructor", "toString")).toBe(false);
+    expect(key("", "d")).toBe(true);
+    run.frame(440, 120);
+    expect(run.state.snake[0]).toEqual({ x: x + 1, y: y - 2 });
+    detach();
+    expect(key("ArrowUp", "ArrowUp")).toBe(false);
   });
 
   it("applies the last legal turn once per tick", () => {

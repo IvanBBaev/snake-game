@@ -27,6 +27,7 @@ npm test         # run the Vitest suite
 
 - **Move** with the arrow keys, **WASD** or a swipe on the board. Choose a minimum
   distance of 12, 24 or 48 pixels. Only a completed swipe turns the snake.
+  Tap once per turn. Holding a key cannot override a later turn.
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
   window pauses the run until you choose to continue.
