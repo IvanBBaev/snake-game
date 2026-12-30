@@ -341,3 +341,51 @@ it("keeps a first failed save but respects removal of a previously stored score"
   records.retryAll("medium");
   expect(setItem.mock.calls).toEqual([["snake.bestScore.medium.normal", "7"]]);
 });
+
+it("spots a lower write or a cleared record even before the storage event arrives", () => {
+  const values = storage();
+  const records = createRecords();
+  const day = "2026-03-20";
+  const standard = "snake.bestScore.medium.normal";
+  const daily = "snake.bestScore.daily." + day;
+  records.record("medium", 11);
+  records.record("medium", 9, day);
+  values.set(standard, "4");
+  values.set(daily, "3");
+  expect(records.compare("medium")[1]).toBe("11 (tab only)");
+  expect(records.dailyBest(day)).toBe("9 (tab only)");
+  expect(values.get(standard)).toBe("4");
+  expect(values.get(daily)).toBe("3");
+
+  expect(records.record("medium", 1)).toBe(11);
+  expect(records.record("medium", 0, day)).toBe(9);
+  expect(values.get(standard)).toBe("11");
+  expect(values.get(daily)).toBe("9");
+  expect(records.pendingCount).toBe(0);
+  values.clear();
+  expect(records.compare("medium")[1]).toBe("—");
+  expect(records.dailyBest(day)).toBe("—");
+  expect(records.record("medium", 0)).toBe(0);
+  expect(records.record("medium", 0, day)).toBe(0);
+  expect(values.size).toBe(0);
+});
+
+it("keeps a failed repair pending until a confirmed higher score arrives", () => {
+  const values = storage();
+  const key = "snake.bestScore.small.normal";
+  const records = createRecords();
+  records.record("small", 8);
+  values.set(key, "2");
+  const save = vi.fn(() => { throw new Error("quota"); });
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem: save,
+  });
+  expect(records.record("small", 3)).toBe(8);
+  expect(save).toHaveBeenCalledWith(key, "8");
+  expect(records.pendingCount).toBe(1);
+  values.set(key, "12");
+  expect(records.retryAll("small")).toBe(12);
+  expect(records.pendingCount).toBe(0);
+  expect(save).toHaveBeenCalledTimes(1);
+});

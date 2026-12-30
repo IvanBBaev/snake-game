@@ -54,10 +54,12 @@ export function createRecords() {
   // Opening the comparison must not change speed or retry pending writes.
   function display(key: string): string {
     const saved = read(key);
+    if (saved === null && persistedKeys.has(key)) return "—";
     const persisted = scoreOf(saved);
     const score = Math.max(persisted, scores.get(key) ?? 0);
     if (!score) return saved === undefined ? "Unavailable" : "—";
-    return String(score) + (pending.has(key) && score > persisted ? " (tab only)" : "");
+    const tabOnly = score > persisted && (pending.has(key) || saved != null);
+    return String(score) + (tabOnly ? " (tab only)" : "");
   }
 
   function forget(key: string): void {
@@ -91,10 +93,14 @@ export function createRecords() {
   function recordScore(key: string, score: number): number {
     // A score can change in another tab before its storage event arrives.
     const stored = readRecord(key);
-    const best = Math.max(scores.get(key) ?? 0, scoreOf(stored));
+    const persisted = scoreOf(stored);
+    const best = Math.max(scores.get(key) ?? 0, persisted);
     const next = Number.isSafeInteger(score) && score > best ? score : best;
-    if (next > best || pending.has(key)) {
-      if (scoreOf(stored) >= next || (stored !== undefined && write(key, String(next)))) {
+    // The next point or board change can arrive before a storage event.
+    // Repair a lower score only when the key still exists and is readable.
+    const regressed = stored != null && persisted < best;
+    if (next > best || pending.has(key) || regressed) {
+      if (persisted >= next || (stored !== undefined && write(key, String(next)))) {
         persistedKeys.add(key);
         pending.delete(key);
       } else {
