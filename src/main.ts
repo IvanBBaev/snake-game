@@ -1,5 +1,5 @@
 import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
-import { recentBoards } from "./daily";
+import { dailyBoard, recentBoards } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun, formatDuration } from "./run";
 import { attachSwipes } from "./swipe";
@@ -300,6 +300,7 @@ function main(): void {
   window.addEventListener("pagehide", pause);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
+    else refreshDays();
   });
   pauseButton?.addEventListener("click", () => {
     if (run.state.status !== "playing") return;
@@ -355,14 +356,33 @@ function main(): void {
   const chooser = document.getElementById("dailyChooser");
   const daySelect = document.getElementById("dailyBoard") as HTMLSelectElement | null;
   function showDay(): void {
+    if (daySelect) {
+      const options = days.map((day) => new Option(day.id, day.id));
+      // A suspended tab may hold a run older than the current week.
+      if (daily && !days.some((day) => day.id === daily?.id)) {
+        options.push(new Option(`${daily.id} (current)`, daily.id));
+      }
+      daySelect.replaceChildren(...options);
+      if (daily) daySelect.value = daily.id;
+    }
     if (!date) return;
     date.hidden = !daily;
     date.textContent = daily ? `Daily board · ${daily.id}` : "";
   }
+  function refreshDays(): void {
+    if (!daily) return;
+    const today = new Date();
+    if (days[0]?.id === dailyBoard(today).id) return;
+    days = recentBoards(today);
+    showDay();
+    showComparison();
+  }
+  window.addEventListener("focus", refreshDays);
+  daySelect?.addEventListener("focus", refreshDays);
   daySelect?.addEventListener("change", () => {
     if (!daily) return;
     const selected = days.find((entry) => entry.id === daySelect.value);
-    if (!selected || selected === daily) return;
+    if (!selected || selected.id === daily.id) return;
     daily = selected;
     showDay();
     restartBoard();
@@ -374,10 +394,6 @@ function main(): void {
       days = mode.value === "daily" ? recentBoards(new Date()) : [];
       daily = days[0];
       if (chooser) chooser.hidden = !daily;
-      if (daySelect) {
-        daySelect.replaceChildren(...days.map((day) => new Option(day.id, day.id)));
-        if (daily) daySelect.value = daily.id;
-      }
       if (sizeSelect) {
         sizeSelect.disabled = Boolean(daily);
         sizeSelect.value = daily?.board.id ?? boardSize.id;

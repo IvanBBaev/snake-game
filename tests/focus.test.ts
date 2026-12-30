@@ -7,6 +7,7 @@ vi.mock("../src/renderer", () => ({
 }));
 
 afterEach(() => {
+  vi.useRealTimers();
   render.mockClear();
   vi.unstubAllGlobals();
   vi.resetModules();
@@ -365,4 +366,75 @@ it("keeps the retry action available on a different board and clears it after sa
   expect(ui.best.textContent).toBe("0");
   expect(ui.unsavedRecord.hidden).toBe(true);
   expect(canvas.focus).toHaveBeenCalledOnce();
+});
+
+it("updates the available dates without changing a paused daily board after midnight", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+  const page = new EventTarget();
+  class Choice {
+    constructor(readonly text: string, readonly value: string) {}
+  }
+  vi.stubGlobal("Option", Choice);
+  const picker = Object.assign(new EventTarget(), {
+    value: "",
+    replaceChildren: vi.fn((..._choices: Choice[]) => {}),
+  });
+  const choices = () => picker.replaceChildren.mock.calls.slice(-1)[0].map((choice) => choice.value);
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
+    mode: Object.assign(new EventTarget(), { value: "", blur: vi.fn() }),
+    dailyBoard: picker,
+    dailyDate: { textContent: "", hidden: true },
+    best: { textContent: "" },
+    resume: Object.assign(new EventTarget(), { textContent: "", hidden: true }),
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const write = vi.fn();
+  const schedule = vi.fn().mockReturnValue(7);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => key === "snake.bestScore.daily.2026-12-31" ? "8" : null,
+    setItem: write,
+  });
+  vi.stubGlobal("requestAnimationFrame", schedule);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  await import("../src/main");
+  ui.mode.value = "daily";
+  ui.mode.dispatchEvent(new Event("change"));
+  expect(choices()[0]).toBe("2026-12-31");
+  page.dispatchEvent(new Event("blur"));
+  const paints = render.mock.calls.length;
+  vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+  page.dispatchEvent(new Event("focus"));
+  expect(choices()).toHaveLength(7);
+  expect(choices()[0]).toBe("2027-01-01");
+  expect(picker.value).toBe("2026-12-31");
+  picker.dispatchEvent(new Event("change"));
+
+  vi.setSystemTime(new Date(2027, 0, 12, 12));
+  doc.dispatchEvent(new Event("visibilitychange"));
+  picker.dispatchEvent(new Event("focus"));
+  expect(choices()).toHaveLength(8);
+  expect(choices()[7]).toBe("2026-12-31");
+  expect(ui.dailyDate.textContent).toBe("Daily board · 2026-12-31");
+  expect(ui.best.textContent).toBe("8");
+  expect(render.mock.calls).toHaveLength(paints);
+  expect(ui.resume.textContent).toBe("Resume");
+
+  picker.value = "2027-01-12";
+  picker.dispatchEvent(new Event("change"));
+  expect(choices()).toHaveLength(7);
+  expect(choices()).not.toContain("2026-12-31");
+  expect(ui.dailyDate.textContent).toBe("Daily board · 2027-01-12");
+  expect(ui.best.textContent).toBe("0");
+  expect(ui.resume.textContent).toBe("Resume");
+  expect(schedule).toHaveBeenCalledOnce();
+  expect(write).not.toHaveBeenCalled();
 });
