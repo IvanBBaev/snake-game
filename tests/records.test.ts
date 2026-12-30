@@ -361,6 +361,34 @@ it("does not restore a removed daily score first seen in the comparison table", 
   expect(records.pendingCount).toBe(0);
 });
 
+it("does not restore a removed score when another tab's first write notification arrives late", () => {
+  const day = "2026-03-19";
+  const key = "snake.bestScore.daily." + day;
+  const values = new Map<string, string>();
+  const save = vi.fn(() => { throw new Error("quota"); });
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem: save,
+  });
+  const records = createRecords();
+  records.record("medium", 5, day);
+  records.record("small", 3);
+  expect(records.pendingCount).toBe(2);
+
+  // The key was written and removed elsewhere before either event was delivered.
+  values.set(key, "9");
+  values.delete(key);
+  records.refresh("small", undefined, key, "9");
+  expect(records.dailyBest(day)).toBe("—");
+  expect(records.pendingCount).toBe(1);
+  expect(save).toHaveBeenCalledTimes(2);
+
+  const restored = storage();
+  expect(records.retryAll("small")).toBe(3);
+  expect([...restored]).toEqual([["snake.bestScore.small.normal", "3"]]);
+  expect(records.pendingCount).toBe(0);
+});
+
 it("honors a missed removal after a write event arrived during a read failure", () => {
   const key = "snake.bestScore.medium.normal";
   vi.stubGlobal("localStorage", { getItem() { throw new Error("offline"); } });

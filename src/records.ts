@@ -73,10 +73,11 @@ export function createRecords() {
   }
 
   function observe(key: string, value?: string | null) {
+    // A write proves the key existed even if it was removed again before
+    // this event arrived. Let the current read detect that removal.
     if (value === null) forget(key);
+    else if (value !== undefined) persistedKeys.add(key);
     const saved = readRecord(key);
-    // A write event proves the key existed even if the current read failed.
-    if (saved === undefined && value != null) persistedKeys.add(key);
     const stored = scoreOf(saved);
     // Two tabs may both read the old score before either writes. A later
     // lower write leaves the best known score in memory only. Reconcile
