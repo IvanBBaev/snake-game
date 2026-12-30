@@ -32,8 +32,10 @@ npm test         # run the Vitest suite
 - **Restart** with **Space** or **Enter** after game over.
 - Eat the food to grow and score; avoid the walls and your own tail.
 - A 180° reverse turn is ignored, so you can't instantly fold onto yourself.
-- Pick a **skin** from the dropdown — 6 color themes; your choice and best score
-  are kept in `localStorage`.
+- Changing **Board** or **Speed** starts a fresh game. The **Best** score belongs
+  to that combination. Each speed gets faster every five points.
+- Choose one of six **skins**. The browser remembers the settings and best scores
+  locally. An older score without a board or speed appears separately.
 
 ## Deployment
 
@@ -51,6 +53,7 @@ src/
   renderer.ts  # draws GameState to the canvas (never mutates state)
   input.ts     # keyboard events -> direction / restart commands
   swipe.ts     # pointer gestures and distance setting
+  records.ts   # speed presets and best scores by board and speed
   skins.ts     # selectable color themes
   types.ts     # shared types
 tests/

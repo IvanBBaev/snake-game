@@ -61,6 +61,7 @@
       }
       #skin,
       #swipe,
+      #speed,
       #resume,
       #size {
         background: #161922;
@@ -73,6 +74,7 @@
       }
       #skin:focus,
       #swipe:focus,
+      #speed:focus,
       #resume:focus,
       #size:focus {
         outline: 2px solid var(--accent);
@@ -108,6 +110,8 @@
     <div id="controls">
       <label for="size">Board</label>
       <select id="size"></select>
+      <label for="speed">Speed</label>
+      <select id="speed"></select>
       <label for="skin">Skin</label>
       <select id="skin"></select>
       <label for="swipe">Minimum swipe</label>
@@ -119,6 +123,7 @@
     </div>
     <button id="resume" type="button" hidden>Resume</button>
     <p id="hint" role="status">Swipe or use arrows / WASD &middot; Space or Enter to restart</p>
+    <small id="previous" hidden></small>
     <p id="support">
       Enjoying it?
       <a href="https://ko-fi.com/ivanbbaev" target="_blank" rel="noopener noreferrer">&#9749; Support</a>

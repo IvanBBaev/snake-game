@@ -1,0 +1,75 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BOARD_SIZES } from "../src/boards";
+import { createRecords, SPEEDS, speedFor, tickInterval } from "../src/records";
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+function storage() {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+  return values;
+}
+
+describe("board and speed records", () => {
+  it("keeps all nine best scores independent across visits", () => {
+    const values = storage();
+    values.set("snake.bestScore", "50");
+    const first = createRecords();
+    expect(first.previousBest).toBe(50);
+    let next = 1;
+    for (const speed of SPEEDS) {
+      first.setSpeed(speed.id);
+      for (const size of BOARD_SIZES) {
+        expect(first.record(size.id, 0)).toBe(0);
+        first.record(size.id, next++);
+      }
+    }
+
+    const second = createRecords();
+    expect(second.speed.id).toBe("fast");
+    let expected = 1;
+    for (const speed of SPEEDS) {
+      second.setSpeed(speed.id);
+      for (const size of BOARD_SIZES) {
+        expect(second.record(size.id, 0)).toBe(expected++);
+      }
+    }
+    expect(second.record("small", 19)).toBe(19);
+    expect(createRecords().record("small", 2)).toBe(19);
+    expect(values.get("snake.bestScore")).toBe("50");
+  });
+
+  it("retains records in memory across switches when storage fails", () => {
+    const fail = () => { throw new Error("disabled"); };
+    vi.stubGlobal("localStorage", { getItem: fail, setItem: fail });
+    const records = createRecords();
+    records.record("medium", 5);
+    records.setSpeed("relaxed");
+    expect(records.record("medium", 1)).toBe(1);
+    records.setSpeed("normal");
+    expect(records.record("medium", 0)).toBe(5);
+  });
+
+  it("ignores invalid stored values", () => {
+    const values = storage();
+    values.set("snake.speed", "unknown");
+    for (const invalid of ["-1", "3.5", "Infinity", "not a score"]) {
+      values.set("snake.bestScore.medium.normal", invalid);
+      const records = createRecords();
+      expect(records.speed.id).toBe("normal");
+      expect(records.record("medium", 0)).toBe(0);
+    }
+  });
+
+  it("preserves the original ramp at normal speed and a shared minimum interval", () => {
+    expect(tickInterval(speedFor(null), 0)).toBe(120);
+    expect(tickInterval(speedFor("normal"), 4)).toBe(120);
+    expect(tickInterval(speedFor("normal"), 5)).toBe(114);
+    expect(tickInterval(speedFor("relaxed"), 0)).toBe(160);
+    expect(tickInterval(speedFor("fast"), 0)).toBe(90);
+    for (const speed of SPEEDS) expect(tickInterval(speed, 200)).toBe(60);
+  });
+});

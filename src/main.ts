@@ -1,39 +1,22 @@
 import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
+import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun } from "./run";
 import { attachSwipes } from "./swipe";
 import { attachInput } from "./input";
 import { createRenderer } from "./renderer";
 import { SKINS, DEFAULT_SKIN_ID, getSkin } from "./skins";
-import type { GameConfig, GameState } from "./types";
+import type { GameConfig } from "./types";
 import type { Skin } from "./skins";
 
-// Settings shared across every board size. Width/height are chosen at runtime.
-const BASE_CONFIG: Partial<GameConfig> = {
-  initialSnakeLength: 3,
-  tickIntervalMs: 120,
-};
-
-// Optional speed ramp: shave time off the tick every few points, down to a floor.
-const SPEED_STEP_MS = 6;
-const SPEED_EVERY_POINTS = 5;
-const MIN_INTERVAL_MS = 60;
-
-const BEST_SCORE_KEY = "snake.bestScore";
 const SKIN_KEY = "snake.skin";
 const SIZE_KEY = "snake.size";
-
-function tickInterval(state: GameState): number {
-  const base = BASE_CONFIG.tickIntervalMs ?? 120;
-  const steps = Math.floor(state.score / SPEED_EVERY_POINTS);
-  return Math.max(MIN_INTERVAL_MS, base - steps * SPEED_STEP_MS);
-}
 
 function getBoardSize(id: string): BoardSize {
   return BOARD_SIZES.find((s) => s.id === id) ?? BOARD_SIZES[1];
 }
 
 function configFor(size: BoardSize): Partial<GameConfig> {
-  return { ...BASE_CONFIG, width: size.width, height: size.height };
+  return { width: size.width, height: size.height, initialSnakeLength: 3 };
 }
 
 function loadSizeId(): string {
@@ -59,22 +42,6 @@ function populateSizeSelect(select: HTMLSelectElement, currentId: string): void 
     option.textContent = size.name;
     if (size.id === currentId) option.selected = true;
     select.appendChild(option);
-  }
-}
-
-function loadBestScore(): number {
-  try {
-    return Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBestScore(score: number): void {
-  try {
-    localStorage.setItem(BEST_SCORE_KEY, String(score));
-  } catch {
-    /* ignore storage failures */
   }
 }
 
@@ -135,7 +102,13 @@ function main(): void {
     () => run.state.status === "playing",
     run.move,
   );
-  let best = loadBestScore();
+  const records = createRecords();
+  let shownScore = -1;
+  const previous = document.getElementById("previous");
+  if (previous && records.previousBest > 0) {
+    previous.textContent = `Previous best across all boards: ${records.previousBest}`;
+    previous.hidden = false;
+  }
   let skin = getSkin(loadSkinId());
 
   applySkinChrome(skin);
@@ -154,12 +127,12 @@ function main(): void {
 
   function draw(): void {
     const { state } = run;
-    if (scoreEl) scoreEl.textContent = String(state.score);
-    if (state.score > best) {
-      best = state.score;
-      saveBestScore(best);
+    if (state.score !== shownScore) {
+      shownScore = state.score;
+      if (scoreEl) scoreEl.textContent = String(state.score);
+      const best = records.record(boardSize.id, state.score);
+      if (bestEl) bestEl.textContent = String(best);
     }
-    if (bestEl) bestEl.textContent = String(best);
     const paused = state.status === "paused";
     if (state.status !== "playing") cancelSwipe();
     if (resume) {
@@ -176,7 +149,7 @@ function main(): void {
 
   function frame(now: number): void {
     nextFrame = undefined;
-    run.frame(now, tickInterval(run.state));
+    run.frame(now, tickInterval(records.speed, run.state.score));
     draw();
   }
 
@@ -202,15 +175,35 @@ function main(): void {
   resume?.addEventListener("click", resumeOrRestart);
   attachInput(window, { onDirection: run.move, onRestart: resumeOrRestart });
 
+  function restartBoard(): void {
+    shownScore = -1;
+    cancelSwipe();
+    run.changeBoard(configFor(boardSize));
+    draw();
+  }
+
+  const speedSelect = document.getElementById("speed") as HTMLSelectElement | null;
+  if (speedSelect) {
+    for (const speed of SPEEDS) {
+      const option = document.createElement("option");
+      option.value = speed.id;
+      option.textContent = speed.name;
+      option.selected = records.speed.id === speed.id;
+      speedSelect.appendChild(option);
+    }
+    speedSelect.addEventListener("change", () => {
+      records.setSpeed(speedSelect.value);
+      restartBoard();
+      speedSelect.blur();
+    });
+  }
+
   if (sizeSelect) {
     populateSizeSelect(sizeSelect, boardSize.id);
     sizeSelect.addEventListener("change", () => {
       boardSize = getBoardSize(sizeSelect.value);
       saveSizeId(boardSize.id);
-      // Changing the board size starts a fresh game on the new grid.
-      cancelSwipe();
-      run.changeBoard(configFor(boardSize));
-      draw();
+      restartBoard();
       // Return focus to the game so arrow keys keep working.
       sizeSelect.blur();
     });
