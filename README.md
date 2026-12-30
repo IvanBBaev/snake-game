@@ -43,6 +43,8 @@ npm test         # run the Vitest suite
   keeps time without repainting the same board.
 - After a loss or a cleared board, review the food collected and survival time
   in minutes, seconds and tenths. The clock stops while the game is paused.
+- On a paused standard board, choose **Start over** to discard the current run.
+  The new board keeps the same size, speed and best score. Press **Resume** to play.
 - **Restart** with **Space** or **Enter** after game over.
 - Eat the food to grow and score. Avoid the walls and your own tail.
   Every fifth piece speeds up the next move by 6 ms, down to 60 ms per move.

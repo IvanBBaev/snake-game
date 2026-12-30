@@ -94,6 +94,7 @@ function main(): void {
   let boardAvailable = true;
   const pauseButton = document.getElementById("pause");
   const resume = document.getElementById("resume") as HTMLButtonElement | null;
+  const startOver = document.getElementById("startOver");
   const hint = document.getElementById("hint");
   const report = document.getElementById("runSummary");
   const defaultHint = hint?.textContent ?? "";
@@ -276,6 +277,7 @@ function main(): void {
     if (!playing) cancelSwipe();
     if (turns && turns.disabled === playing) turns.disabled = !playing;
     if (pauseButton) pauseButton.hidden = !playing;
+    if (startOver) startOver.hidden = !paused || Boolean(daily) || !boardAvailable;
     if (resume) {
       resume.hidden = playing;
       resume.disabled = !boardAvailable;
@@ -518,6 +520,12 @@ function main(): void {
       mode.blur();
     });
   }
+  preventHeldActivation(startOver);
+  startOver?.addEventListener("click", () => {
+    if (!boardAvailable || daily || run.state.status !== "paused" || document.hidden || !document.hasFocus()) return;
+    restartBoard(true);
+    focusBoardStart();
+  });
   preventHeldActivation(replay);
   replay?.addEventListener("click", () => {
     if (!daily) return;

@@ -112,6 +112,7 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   const ui = {
     game: control(), mode: control(), size: control(), speed: control(),
     dailyDate: control(), replay: control(), resume: control(), best: control(), previous: control(),
+    startOver: control(),
   };
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
@@ -156,6 +157,10 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.speed.value).toBe("normal");
   expect(ui.size.disabled && ui.speed.disabled).toBe(true);
   expect(ui.replay.hidden).toBe(false);
+  expect(ui.startOver.hidden).toBe(true);
+  const draws = render.mock.calls.length;
+  ui.startOver.dispatchEvent(new Event("click"));
+  expect(render).toHaveBeenCalledTimes(draws);
   expect(ui.best.textContent).toBe("0");
   scoreChanged("snake.bestScore", "42");
   expect(ui.previous.hidden).toBe(true);
@@ -170,6 +175,7 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   ui.mode.value = "standard";
   ui.mode.dispatchEvent(new Event("change"));
   expect(ui.replay.hidden).toBe(true);
+  expect(ui.startOver.hidden).toBe(false);
   expect(ui.dailyDate.hidden).toBe(true);
   expect(ui.size.disabled || ui.speed.disabled).toBe(false);
   expect(ui.size.value).toBe("small");
@@ -663,4 +669,54 @@ it("drops turns received after focus loss even before the blur handler runs", as
   point("pointerup", 10);
   frames[4](240);
   expect(last().direction).toBe("up");
+});
+
+it("replaces a paused standard run only on a deliberate foreground action", async () => {
+  const page = new EventTarget();
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
+    resume: Object.assign(new EventTarget(), { hidden: true, focus: vi.fn() }),
+    startOver: Object.assign(new EventTarget(), { hidden: true }),
+    best: { textContent: "" },
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: vi.fn(() => true),
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const prefs = new Map([
+    ["snake.size", "small"], ["snake.speed", "fast"], ["snake.bestScore.small.fast", "13"],
+  ]);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("localStorage", { getItem: (key: string) => prefs.get(key) ?? null, setItem: vi.fn() });
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+  await import("../src/main");
+  const current = () => render.mock.calls.slice(-1)[0][0];
+  const initial = current().snake;
+  expect(ui.startOver.hidden).toBe(true);
+  frames.shift()!(0);
+  frames.shift()!(90);
+  const moved = current().snake;
+  expect(moved).not.toEqual(initial);
+  ui.startOver.dispatchEvent(new Event("click"));
+  expect(current().snake).toEqual(moved);
+  page.dispatchEvent(new Event("blur"));
+  expect(ui.startOver.hidden).toBe(false);
+  doc.hasFocus.mockReturnValue(false);
+  ui.startOver.dispatchEvent(new Event("click"));
+  expect(current().snake).toEqual(moved);
+  doc.hasFocus.mockReturnValue(true);
+  ui.startOver.dispatchEvent(new Event("click"));
+  expect(current()).toMatchObject({ status: "paused", score: 0, snake: initial });
+  expect(ui.best.textContent).toBe("13");
+  expect(ui.resume.focus).toHaveBeenCalledOnce();
+  expect(frames).toHaveLength(0);
+  ui.resume.dispatchEvent(new Event("click"));
+  expect(ui.startOver.hidden).toBe(true);
+  frames.shift()!(3_000);
+  frames.shift()!(3_090);
+  expect(current().snake[0]).toEqual(moved[0]);
 });
