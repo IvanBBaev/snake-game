@@ -51,7 +51,9 @@ npm test         # run the Vitest suite
   If a new best cannot be saved, it stays in this tab. Choose **Try saving all**
   before closing the tab to retry every pending board, speed and daily date,
   including dates outside the recent list. A higher score from another tab wins.
-  Only scores that still need saving remain in the count.
+  Only scores that still need saving remain in the count. If simultaneous
+  saves leave a lower record in storage, the higher score is marked **tab only**
+  for retry. Removing a score or clearing storage discards that pending record.
 - Open **Compare best scores** to see all nine size and speed combinations
   and the last seven daily records. Opening the tables pauses a live run.
   Closing them leaves it paused until you resume. Scores marked **tab only**

@@ -245,3 +245,47 @@ it("retries pending boards across speeds and past dates independently", () => {
   expect(setItem.mock.calls).toEqual([[old, "5"], [locked, "6"]]);
   expect(values.has(removed)).toBe(false);
 });
+
+it("recovers a higher best overwritten by a racing tab on active and inactive boards", () => {
+  const values = storage();
+  const records = createRecords();
+  const key = "snake.bestScore.medium.normal";
+  const day = "2026-03-19";
+  const past = "snake.bestScore.daily." + day;
+  records.record("medium", 11);
+  records.record("medium", 6, day);
+  values.set(key, "4");
+  values.set(past, "3");
+  expect(records.refresh("medium", undefined, key, "4")).toBe(11);
+  expect(records.refresh("medium", undefined, past, "3")).toBeUndefined();
+  expect(records.pendingCount).toBe(2);
+  expect(records.compare("medium")[1]).toBe("11 (tab only)");
+  expect(records.dailyBest(day)).toBe("6 (tab only)");
+  expect(values.get(key)).toBe("4");
+  expect(values.get(past)).toBe("3");
+
+  // A stale event alone cannot confirm a write. Re-read before retrying.
+  records.refresh("medium", undefined, past, "6");
+  expect(records.pendingCount).toBe(2);
+  values.set(past, "12");
+  expect(records.retryAll("medium")).toBe(11);
+  expect(values.get(past)).toBe("12");
+  expect(values.get(key)).toBe("11");
+  expect(records.pendingCount).toBe(0);
+});
+
+it("respects a removal after a conflict, including an older delayed notification", () => {
+  const values = storage();
+  const records = createRecords();
+  const key = "snake.bestScore.medium.normal";
+  records.record("medium", 11);
+  values.set(key, "4");
+  records.refresh("medium", undefined, key, "4");
+  expect(records.pendingCount).toBe(1);
+  values.delete(key);
+  expect(records.refresh("medium", undefined, key, null)).toBe(0);
+  expect(records.refresh("medium", undefined, key, "11")).toBe(0);
+  expect(records.retryAll("medium")).toBe(0);
+  expect(records.pendingCount).toBe(0);
+  expect(values.has(key)).toBe(false);
+});

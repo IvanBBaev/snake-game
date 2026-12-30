@@ -117,16 +117,24 @@ export function createRecords() {
       if (key === null) {
         scores.clear();
         pending.clear();
-      } else {
-        if (value === null) scores.delete(key);
-        if (value === null || scoreOf(value) >= (scores.get(key) ?? 0)) pending.delete(key);
-        if (key !== current) return undefined;
+      } else if (key !== current && !scores.has(key)) {
+        return undefined;
+      } else if (value === null) {
+        scores.delete(key);
+        pending.delete(key);
       }
-      const stored = scoreOf(read(current));
-      const best = Math.max(scores.get(current) ?? 0, scoreOf(value), stored);
-      if (stored >= best) pending.delete(current);
-      scores.set(current, best);
-      return best;
+      const changed = key ?? current;
+      const saved = read(changed);
+      const stored = scoreOf(saved);
+      // Two tabs may both read the old score before either writes. A later
+      // lower write leaves the best known score in memory only. Reconcile
+      // inactive boards too, without writing in response to a storage event.
+      const notified = saved === null ? 0 : scoreOf(value);
+      const best = Math.max(scores.get(changed) ?? 0, notified, stored);
+      if (stored >= best) pending.delete(changed);
+      else if (saved != null) pending.add(changed);
+      scores.set(changed, best);
+      return changed === current ? best : undefined;
     },
   };
 }
