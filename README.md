@@ -69,7 +69,9 @@ npm test         # run the Vitest suite
   for retry. Removing a score or clearing storage discards that pending record.
 - Open **Compare best scores** to see all nine size and speed combinations
   and the last seven daily records. The dates follow your local calendar when
-  you return to the tab, including in Standard mode. Opening the tables pauses a live run.
+  you return to the tab, including in Standard mode. Keyboard focus follows
+  the chosen date after midnight. If it leaves the list, focus returns to
+  the comparison heading. Opening the tables pauses a live run.
   Closing them leaves it paused until you resume. Choose a score in the
   standard table to set that size and speed, or **Choose** in the daily
   table to open that date. Both replace the current run, focus **Resume**

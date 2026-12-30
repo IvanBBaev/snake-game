@@ -148,6 +148,7 @@ function main(): void {
   let comparisonDay: string | undefined;
   let comparisonBoard: string | undefined;
   const dailyCells = new Map<string, Element>();
+  const dayChoices = new Map<string, HTMLButtonElement>();
   const standardCells = new Map<string, HTMLButtonElement[]>();
   function showComparison(): void {
     if (!comparison?.open) return;
@@ -202,9 +203,13 @@ function main(): void {
       for (const [id, cell] of dailyCells) cell.textContent = records.dailyBest(id);
       return;
     }
+    // A midnight refresh moves every date down one row. Follow the date
+    // itself so a keyboard activation cannot open yesterday's neighbour.
+    const focusedDay = [...dayChoices].find(([, button]) => button === document.activeElement)?.[0];
     comparisonDay = week[0].id;
     comparisonBoard = daily?.id;
     dailyCells.clear();
+    dayChoices.clear();
     document.getElementById("dailyScores")?.replaceChildren(...week.map(({ id }) => {
       const current = daily?.id === id;
       const tr = row(id, [records.dailyBest(id), current ? "Current" : ""]);
@@ -217,9 +222,14 @@ function main(): void {
         preventHeldActivation(button);
         button.addEventListener("click", () => chooseFromScores(id));
         tr.children[2].appendChild(button);
+        dayChoices.set(id, button);
       }
       return tr;
     }));
+    if (focusedDay) {
+      const target = dayChoices.get(focusedDay) ?? comparison.querySelector("summary");
+      target?.focus({ preventScroll: true });
+    }
   }
   comparison?.addEventListener("toggle", () => {
     if (!comparison?.open) return;
@@ -508,8 +518,8 @@ function main(): void {
     const week = recentBoards(new Date());
     const selected = week.find((board) => board.id === id);
     if (!selected) {
-      showComparison();
       comparison.querySelector("summary")?.focus();
+      showComparison();
       return;
     }
     comparison.open = false;

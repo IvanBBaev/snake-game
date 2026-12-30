@@ -249,7 +249,10 @@ it("compares inactive boards without restarting and leaves native summary activa
   const ui = { ...tables, game: canvas, scores: comparison, mode, dailyDate, resume };
   type Cell = EventTarget & {
     tag: string; scope?: string; textContent?: string; children: Cell[]; disabled?: boolean;
+    focus(): void;
   };
+  let focused: Cell | undefined;
+  summaryFocus.mockImplementation(() => { focused = undefined; });
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
     hasFocus: () => true,
@@ -257,11 +260,14 @@ it("compares inactive boards without restarting and leaves native summary activa
     getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
     createElement(tag: string) {
       const children: Cell[] = [];
-      return Object.assign(new EventTarget(), {
+      const cell = Object.assign(new EventTarget(), {
         tag, children, setAttribute: vi.fn(), appendChild: (node: Cell) => children.push(node),
+        focus(): void { focused = cell; },
       });
+      return cell;
     },
   });
+  Object.defineProperty(doc, "activeElement", { get: () => focused });
   const scores = new Map([["snake.bestScore.small.fast", "4"]]);
   const write = vi.fn();
   const schedule = vi.fn().mockReturnValue(7);
@@ -295,6 +301,7 @@ it("compares inactive boards without restarting and leaves native summary activa
   const week = () => tables.dailyScores.replaceChildren.mock.calls.slice(-1)[0] as Cell[];
   expect(week()).toHaveLength(7);
   expect(week()[0].children[0].textContent).toBe("2026-12-31");
+  week()[0].children[2].children[0].focus();
   vi.setSystemTime(new Date(2027, 0, 1, 0, 2));
   page.dispatchEvent(new Event("pageshow"));
   expect(week()[0].children[0].textContent).toBe("2027-01-01");
@@ -304,6 +311,7 @@ it("compares inactive boards without restarting and leaves native summary activa
   expect(tables.dailyScores.replaceChildren).toHaveBeenCalledTimes(refreshes);
   const choose = (index: number) => week()[index].children[2].children[0];
   const chosen = choose(1);
+  expect(focused).toBe(chosen);
   scores.set("snake.bestScore.daily.2026-12-31", "14");
   page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.daily.2026-12-31", newValue: "14" }));
   expect(week()[1].children[1].textContent).toBe("14");
@@ -316,8 +324,14 @@ it("compares inactive boards without restarting and leaves native summary activa
   Object.defineProperty(page, "closest", { value: (selector: string) => selector.includes("summary") ? page : null });
   page.dispatchEvent(enter);
   expect(enter.defaultPrevented).toBe(false);
+  const expired = choose(6);
+  expired.focus();
   vi.setSystemTime(new Date(2027, 0, 2, 0, 1));
-  choose(6).dispatchEvent(new Event("click"));
+  page.dispatchEvent(new Event("focus"));
+  expect(summaryFocus).toHaveBeenCalledOnce();
+  expect(focused).toBeUndefined();
+  summaryFocus.mockClear();
+  expired.dispatchEvent(new Event("click"));
   expect(summaryFocus).toHaveBeenCalledOnce();
   expect(mode.value).toBe("standard");
   expect(comparison.open).toBe(true);
