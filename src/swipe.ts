@@ -28,7 +28,7 @@ export function attachSwipes(
   } catch {
     // Storage can be disabled.
   }
-  let start: { id: number; x: number; y: number } | undefined;
+  let start: { id: number; x: number; y: number; captured: boolean } | undefined;
   function cancel(): void {
     start = undefined;
   }
@@ -49,12 +49,25 @@ export function attachSwipes(
       cancel();
       return;
     }
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    canvas.setPointerCapture(event.pointerId);
+    const id = event.pointerId;
+    let captured = false;
+    try {
+      if (typeof canvas.setPointerCapture === "function") {
+        canvas.setPointerCapture(id);
+        captured = true;
+      }
+    } catch {
+      // Capture can fail after a device disconnects. Only accept an
+      // uncaptured gesture while its pointer stays over the board.
+    }
+    start = { id, x: event.clientX, y: event.clientY, captured };
   });
   const abort = (event: PointerEvent) => {
     if (event.pointerId === start?.id) cancel();
   };
+  canvas.addEventListener("pointerleave", (event) => {
+    if (!start?.captured) abort(event);
+  });
   canvas.addEventListener("pointercancel", abort);
   canvas.addEventListener("lostpointercapture", abort);
   canvas.addEventListener("pointerup", (event) => {

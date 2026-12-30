@@ -77,6 +77,27 @@ describe("swipes", () => {
     expect(move).not.toHaveBeenCalled();
   });
 
+  it("allows on-board swipes when capture fails and discards a pointer that left the board", () => {
+    const { send, capture, move } = setup();
+    capture.mockImplementation(() => { throw new Error("pointer no longer active"); });
+    send("pointerdown", 10, 10);
+    send("pointerleave", 80, 10);
+    send("pointerup", 100, 10);
+    expect(move).not.toHaveBeenCalled();
+    send("pointerdown", 20, 70);
+    send("pointerleave", 10, 10, 2);
+    send("pointerup", 20, 20);
+    expect(move).toHaveBeenCalledOnce();
+    expect(move).toHaveBeenCalledWith("up");
+
+    capture.mockReset();
+    send("pointerdown", 10, 10);
+    send("pointerleave", 80, 10);
+    send("pointerup", 100, 10);
+    expect(move).toHaveBeenCalledTimes(2);
+    expect(move).toHaveBeenLastCalledWith("right");
+  });
+
   it("keeps the setting usable with invalid or unavailable storage", () => {
     for (const stored of [null, "", "-1", "25", "0", "Infinity"]) {
       expect(swipeDistance(stored)).toBe(24);
