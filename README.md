@@ -33,7 +33,9 @@ npm test         # run the Vitest suite
   Tap once per turn. Holding a key cannot override a later turn.
 - **Pause** with **P** or the Pause button. Pressing P again keeps the board paused.
 - **Resume** with **Space**, **Enter**, or the Resume button. Leaving the tab or
-  window pauses the run until you choose to continue. A gap of a second
+  window pauses the run until you choose to continue. A key press or
+  swipe that arrives after focus is lost cannot steer the resumed game.
+  A gap of a second
   or more between frames, such as waking a laptop, also pauses the game
   before the snake moves. The gap does not count towards survival time.
   If the browser loses the drawing surface, play also stops. Once the board

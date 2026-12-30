@@ -106,13 +106,13 @@ function main(): void {
   const cancelSwipe = attachSwipes(
     canvas,
     document.getElementById("swipe") as HTMLSelectElement | null,
-    () => run.state.status === "playing",
+    ensureActive,
     run.move,
   );
   function turn(direction: Direction): void {
     // A gesture begun before this command cannot steer on a later release.
     cancelSwipe();
-    run.move(direction);
+    if (ensureActive()) run.move(direction);
   }
   const turns = document.getElementById("turns") as HTMLFieldSetElement | null;
   if (turns) attachTurnButtons(turns, canvas, turn);
@@ -274,14 +274,17 @@ function main(): void {
     return tickInterval(daily?.speed ?? records.speed, score);
   }
 
+  // Input and frames can both arrive before a pending blur or visibility event.
+  function ensureActive(): boolean {
+    if (!boardAvailable || run.state.status !== "playing") return false;
+    if (!document.hidden && document.hasFocus()) return true;
+    pause();
+    return false;
+  }
+
   function frame(now: number): void {
     nextFrame = undefined;
-    if (!boardAvailable || run.state.status !== "playing") return;
-    // A queued frame may arrive before the focus or visibility event.
-    if (document.hidden || !document.hasFocus()) {
-      pause();
-      return;
-    }
+    if (!ensureActive()) return;
     const before = run.state;
     run.frame(now, intervalFor);
     // Between steps the board is identical. Keep measuring time without

@@ -596,3 +596,49 @@ it("pauses a focused board after sleep without racing through missed frames", as
   frames.shift()!(90_120);
   expect(render.mock.calls[4][0].snake).not.toEqual(position);
 });
+
+it("drops turns received after focus loss even before the blur handler runs", async () => {
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, setPointerCapture: vi.fn() });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: vi.fn(() => true),
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => id === "game" ? canvas : null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  const cancel = vi.fn();
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+  await import("../src/main");
+  const key = (code: string) => page.dispatchEvent(Object.assign(new Event("keydown"), { code }));
+  const point = (type: string, y: number) => {
+    canvas.dispatchEvent(Object.assign(new Event(type), {
+      pointerId: 7, isPrimary: true, button: 0, clientX: 50, clientY: y,
+    }));
+  };
+  const last = () => render.mock.calls.slice(-1)[0][0];
+  const initial = last();
+  doc.hasFocus.mockReturnValue(false);
+  key("ArrowDown");
+  expect(cancel).toHaveBeenCalledWith(1);
+  expect(last()).toMatchObject({ status: "paused", nextDirection: initial.direction });
+  doc.hasFocus.mockReturnValue(true);
+  key("Enter");
+  point("pointerdown", 50);
+  doc.hidden = true;
+  point("pointerup", 10);
+  expect(cancel).toHaveBeenCalledWith(2);
+  expect(last()).toMatchObject({ status: "paused", nextDirection: initial.direction });
+  doc.hidden = false;
+  key("Space");
+  frames[2](0);
+  frames[3](120);
+  expect(last()).toMatchObject({ status: "playing", direction: initial.direction });
+  point("pointerdown", 50);
+  point("pointerup", 10);
+  frames[4](240);
+  expect(last().direction).toBe("up");
+});
