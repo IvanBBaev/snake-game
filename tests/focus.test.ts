@@ -142,6 +142,17 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.best.textContent).toBe("0");
   scoreChanged("snake.bestScore.small.fast", "13");
   expect(ui.best.textContent).toBe("13");
+  const pausedGame = render.mock.calls.slice(-1)[0][0];
+  ui.game.dispatchEvent(new Event("contextlost"));
+  for (const [select, value] of [[ui.mode, "daily"], [ui.size, "large"], [ui.speed, "normal"]] as const) {
+    expect(select.disabled).toBe(true);
+    select.value = value;
+    select.dispatchEvent(new Event("change"));
+  }
+  expect([ui.mode.value, ui.size.value, ui.speed.value]).toEqual(["standard", "small", "fast"]);
+  ui.game.dispatchEvent(new Event("contextrestored"));
+  expect(ui.mode.disabled || ui.size.disabled || ui.speed.disabled).toBe(false);
+  expect(render.mock.calls.slice(-1)[0][0]).toBe(pausedGame);
   Object.defineProperty(page, "localStorage", {
     configurable: true,
     get() { throw new Error("storage denied"); },
@@ -169,6 +180,14 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.best.textContent).toBe("0");
   scoreChanged("snake.bestScore.daily." + ui.dailyDate.textContent.slice(-10), "7");
   expect(ui.best.textContent).toBe("7");
+  const pausedDaily = render.mock.calls.slice(-1)[0][0];
+  ui.game.dispatchEvent(new Event("contextlost"));
+  expect(ui.replay.disabled).toBe(true);
+  ui.replay.dispatchEvent(new Event("click"));
+  ui.game.dispatchEvent(new Event("contextrestored"));
+  expect(render.mock.calls.slice(-1)[0][0]).toBe(pausedDaily);
+  expect(ui.replay.disabled).toBe(false);
+  expect(ui.size.disabled && ui.speed.disabled).toBe(true);
   ui.replay.dispatchEvent(new Event("click"));
   expect(schedule).toHaveBeenCalledTimes(1);
   expect(ui.resume.textContent).toBe("Resume");
@@ -313,6 +332,18 @@ it("compares inactive boards without restarting and leaves native summary activa
   const choose = (index: number) => week()[index].children[2].children[0];
   const chosen = choose(1);
   expect(focused).toBe(chosen);
+  canvas.dispatchEvent(new Event("contextlost"));
+  expect(smallFast.disabled).toBe(true);
+  expect(chosen.disabled).toBe(true);
+  chosen.dispatchEvent(new Event("click"));
+  smallFast.dispatchEvent(new Event("click"));
+  expect(comparison.open).toBe(true);
+  expect(mode.value).toBe("standard");
+  expect(write).not.toHaveBeenCalled();
+  canvas.dispatchEvent(new Event("contextrestored"));
+  expect(chosen.disabled).toBe(false);
+  expect(smallFast.disabled).toBe(false);
+  expect(standard(1, 1).disabled).toBe(true);
   scores.set("snake.bestScore.daily.2026-12-31", "14");
   page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.daily.2026-12-31", newValue: "14" }));
   expect(week()[1].children[1].textContent).toBe("14");
@@ -554,6 +585,12 @@ it("updates the available dates without changing a paused daily board after midn
   expect(render.mock.calls).toHaveLength(paints);
   expect(ui.resume.textContent).toBe("Resume");
 
+  ui.game.dispatchEvent(new Event("contextlost"));
+  picker.value = "2027-01-12";
+  picker.dispatchEvent(new Event("change"));
+  expect(picker.value).toBe("2026-12-31");
+  ui.game.dispatchEvent(new Event("contextrestored"));
+  expect(ui.dailyDate.textContent).toBe("Daily board · 2026-12-31");
   picker.value = "2027-01-12";
   picker.dispatchEvent(new Event("change"));
   expect(choices()).toHaveLength(7);

@@ -40,8 +40,9 @@ npm test         # run the Vitest suite
   A gap of a second
   or more between frames, such as waking a laptop, also pauses the game
   before the snake moves. The gap does not count towards survival time.
-  If the browser loses the drawing surface, play also stops. Once the board
-  returns, resume explicitly from the same position. Between moves the game
+  If the browser loses the drawing surface, play also stops. Board changes
+  and replay are unavailable until it returns, including from the score table.
+  Resume explicitly from the same position. Between moves the game
   keeps time without repainting the same board.
 - After a loss or a cleared board, review the food collected and survival time
   in minutes, seconds and tenths. The clock stops while the game is paused.

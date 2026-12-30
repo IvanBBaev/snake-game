@@ -194,7 +194,7 @@ function main(): void {
         const current = !daily && boardSize.id === size.id && records.speed.id === speed.id;
         const best = values[index] === "—" ? "No score" : `Best: ${values[index]}`;
         button.textContent = current ? `${values[index]} · Current` : values[index];
-        button.disabled = current;
+        button.disabled = !boardAvailable || current;
         button.setAttribute("aria-label", `${current ? "Current" : "Choose"} ${size.name}, ${speed.name}. ${best}`);
       });
     }
@@ -203,6 +203,7 @@ function main(): void {
     // Keep the existing buttons, including focus, until the available days change.
     if (comparisonDay === week[0].id && comparisonBoard === daily?.id) {
       for (const [id, cell] of dailyCells) cell.textContent = records.dailyBest(id);
+      for (const button of dayChoices.values()) button.disabled = !boardAvailable;
       return;
     }
     // A midnight refresh moves every date down one row. Follow the date
@@ -220,6 +221,7 @@ function main(): void {
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = "Choose";
+        button.disabled = !boardAvailable;
         button.setAttribute("aria-label", `Choose daily board for ${id}`);
         preventHeldActivation(button);
         button.addEventListener("click", () => chooseFromScores(id));
@@ -380,6 +382,8 @@ function main(): void {
   canvas.addEventListener("contextlost", () => {
     if (!boardAvailable) return;
     boardAvailable = false;
+    syncBoardSelectors();
+    showComparison();
     // Leave default restoration enabled. Keep the run in memory, even
     // when the canvas was already paused or displaying a final score.
     if (run.state.status === "playing") pause();
@@ -388,6 +392,8 @@ function main(): void {
   canvas.addEventListener("contextrestored", () => {
     if (boardAvailable) return;
     boardAvailable = true;
+    syncBoardSelectors();
+    showComparison();
     draw();
   });
   window.addEventListener("blur", pause);
@@ -427,6 +433,7 @@ function main(): void {
       speedSelect.appendChild(option);
     }
     speedSelect.addEventListener("change", () => {
+      if (!boardAvailable) return syncBoardSelectors();
       if (daily) return;
       records.setSpeed(speedSelect.value);
       restartBoard();
@@ -437,6 +444,7 @@ function main(): void {
   if (sizeSelect) {
     populateSizeSelect(sizeSelect, boardSize.id);
     sizeSelect.addEventListener("change", () => {
+      if (!boardAvailable) return syncBoardSelectors();
       if (daily) return;
       boardSize = getBoardSize(sizeSelect.value);
       saveSizeId(boardSize.id);
@@ -484,6 +492,7 @@ function main(): void {
   });
   daySelect?.addEventListener("focus", refreshDays);
   daySelect?.addEventListener("change", () => {
+    if (!boardAvailable) return syncBoardSelectors();
     if (!daily) return;
     const selected = days.find((entry) => entry.id === daySelect.value);
     if (!selected || selected.id === daily.id) return;
@@ -492,18 +501,32 @@ function main(): void {
     restartBoard();
     canvas.focus({ preventScroll: true });
   });
-  function applyMode(startPaused: boolean): void {
-    if (chooser) chooser.hidden = !daily;
+  // Changing a selector creates a fresh run. During context loss keep the
+  // current settings even if a pending change arrives after the pause.
+  function syncBoardSelectors(): void {
+    if (mode) {
+      mode.disabled = !boardAvailable;
+      mode.value = daily ? "daily" : "standard";
+    }
     if (sizeSelect) {
-      sizeSelect.disabled = Boolean(daily);
+      sizeSelect.disabled = !boardAvailable || Boolean(daily);
       sizeSelect.value = daily?.board.id ?? boardSize.id;
     }
     if (speedSelect) {
-      speedSelect.disabled = Boolean(daily);
+      speedSelect.disabled = !boardAvailable || Boolean(daily);
       speedSelect.value = daily?.speed.id ?? records.speed.id;
     }
-    showDay();
+    if (daySelect) {
+      daySelect.disabled = !boardAvailable;
+      if (daily) daySelect.value = daily.id;
+    }
+    if (replay) replay.disabled = !boardAvailable;
+  }
+  function applyMode(startPaused: boolean): void {
+    if (chooser) chooser.hidden = !daily;
     if (replay) replay.hidden = !daily;
+    showDay();
+    syncBoardSelectors();
     showPrevious();
     restartBoard(startPaused);
   }
@@ -512,7 +535,7 @@ function main(): void {
     else canvas.focus();
   };
   function chooseStandard(size: BoardSize, speedId: string): void {
-    if (!mode || !comparison?.open) return;
+    if (!boardAvailable || !mode || !comparison?.open) return;
     if (!daily && boardSize.id === size.id && records.speed.id === speedId) return;
     comparison.open = false;
     days = [];
@@ -527,7 +550,7 @@ function main(): void {
     focusBoardStart();
   }
   function chooseFromScores(id: string): void {
-    if (!mode || !comparison?.open || daily?.id === id) return;
+    if (!boardAvailable || !mode || !comparison?.open || daily?.id === id) return;
     // A row can age out while the table is open. Never substitute another date.
     const week = recentBoards(new Date());
     const selected = week.find((board) => board.id === id);
@@ -546,6 +569,7 @@ function main(): void {
   if (mode) {
     mode.value = "standard";
     mode.addEventListener("change", () => {
+      if (!boardAvailable) return syncBoardSelectors();
       days = mode.value === "daily" ? recentBoards(new Date()) : [];
       daily = days[0];
       applyMode(false);
@@ -560,7 +584,7 @@ function main(): void {
   });
   preventHeldActivation(replay);
   replay?.addEventListener("click", () => {
-    if (!daily) return;
+    if (!boardAvailable || !daily) return;
     restartBoard();
     replay.blur();
   });
