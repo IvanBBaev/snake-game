@@ -147,6 +147,7 @@ function main(): void {
   let comparisonDay: string | undefined;
   let comparisonBoard: string | undefined;
   const dailyCells = new Map<string, Element>();
+  const standardCells = new Map<string, HTMLButtonElement[]>();
   function showComparison(): void {
     if (!comparison?.open) return;
     function row(name: string, values: string[], header = false): HTMLTableRowElement {
@@ -163,12 +164,36 @@ function main(): void {
       }
       return tr;
     }
-    document.getElementById("standardHeading")?.replaceChildren(
-      row("Board", SPEEDS.map((speed) => speed.name), true),
-    );
-    document.getElementById("standardScores")?.replaceChildren(
-      ...BOARD_SIZES.map((size) => row(size.name, records.compare(size.id))),
-    );
+    // Keep focus on the same board when another tab updates a score.
+    if (!standardCells.size) {
+      document.getElementById("standardHeading")?.replaceChildren(
+        row("Board", SPEEDS.map((speed) => speed.name), true),
+      );
+      document.getElementById("standardScores")?.replaceChildren(...BOARD_SIZES.map((size) => {
+        const tr = row(size.name, SPEEDS.map(() => ""));
+        const buttons = SPEEDS.map((speed, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          preventHeldActivation(button);
+          button.addEventListener("click", () => chooseStandard(size, speed.id));
+          tr.children[index + 1].appendChild(button);
+          return button;
+        });
+        standardCells.set(size.id, buttons);
+        return tr;
+      }));
+    }
+    for (const size of BOARD_SIZES) {
+      const values = records.compare(size.id);
+      standardCells.get(size.id)?.forEach((button, index) => {
+        const speed = SPEEDS[index];
+        const current = !daily && boardSize.id === size.id && records.speed.id === speed.id;
+        const best = values[index] === "—" ? "No score" : `Best: ${values[index]}`;
+        button.textContent = current ? `${values[index]} · Current` : values[index];
+        button.disabled = current;
+        button.setAttribute("aria-label", `${current ? "Current" : "Choose"} ${size.name}, ${speed.name}. ${best}`);
+      });
+    }
     const week = recentBoards(new Date());
     // Other tabs can update a score while a player is using a row button.
     // Keep the existing buttons, including focus, until the available days change.
@@ -448,6 +473,25 @@ function main(): void {
     showPrevious();
     restartBoard(startPaused);
   }
+  const focusBoardStart = (): void => {
+    if (resume && !resume.disabled) resume.focus();
+    else canvas.focus();
+  };
+  function chooseStandard(size: BoardSize, speedId: string): void {
+    if (!mode || !comparison?.open) return;
+    if (!daily && boardSize.id === size.id && records.speed.id === speedId) return;
+    comparison.open = false;
+    days = [];
+    daily = undefined;
+    mode.value = "standard";
+    if (boardSize.id !== size.id) {
+      boardSize = size;
+      saveSizeId(size.id);
+    }
+    if (records.speed.id !== speedId) records.setSpeed(speedId);
+    applyMode(true);
+    focusBoardStart();
+  }
   function chooseFromScores(id: string): void {
     if (!mode || !comparison?.open || daily?.id === id) return;
     // A row can age out while the table is open. Never substitute another date.
@@ -463,8 +507,7 @@ function main(): void {
     daily = selected;
     mode.value = "daily";
     applyMode(true);
-    if (resume && !resume.disabled) resume.focus();
-    else canvas.focus();
+    focusBoardStart();
   }
   if (mode) {
     mode.value = "standard";

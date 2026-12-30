@@ -64,9 +64,11 @@ npm test         # run the Vitest suite
 - Open **Compare best scores** to see all nine size and speed combinations
   and the last seven daily records. The dates follow your local calendar when
   you return to the tab, including in Standard mode. Opening the tables pauses a live run.
-  Closing them leaves it paused until you resume. **Choose** in the daily table
-  replaces your run with the selected board and focuses **Resume**. You can
-  return to Standard mode with your preferred size and speed. Scores marked **tab only**
+  Closing them leaves it paused until you resume. Choose a score in the
+  standard table to set that size and speed, or **Choose** in the daily
+  table to open that date. Both replace the current run, focus **Resume**
+  and wait for you to start. The current board is marked and cannot be
+  reset from its score. Scores marked **tab only**
   are still waiting to be saved.
 
 ## Daily board

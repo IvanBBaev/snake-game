@@ -89,7 +89,7 @@
       #dailyBoard,
       #replay,
       #retryRecord,
-      #dailyScores button,
+      #scores button,
       #pause,
       #skin,
       #swipe,
@@ -110,7 +110,7 @@
       #retryRecord:focus,
       #pause:focus,
       #scores summary:focus-visible,
-      #dailyScores button:focus-visible,
+      #scores button:focus-visible,
       #game:focus-visible,
       #skin:focus,
       #swipe:focus,
@@ -141,7 +141,9 @@
         margin: 0;
       }
       #unsavedRecord { max-width: 94vw; text-align: center; }
-      #retryRecord, #dailyScores button { min-height: 44px; }
+      #retryRecord, #scores button { min-height: 44px; min-width: 44px; }
+      #standardScores button { width: 100%; }
+      #standardScores button:disabled { cursor: default; color: var(--accent); }
       #scores { width: min(94vw, 480px); text-align: center; }
       #scores summary { color: var(--accent); cursor: pointer; padding: 0.6rem; }
       #scores .tables { overflow-x: auto; }
@@ -220,6 +222,7 @@
     <small id="previous" hidden></small>
     <details id="scores">
       <summary>Compare best scores</summary>
+      <p>Choose a standard score or daily date to replace your run. Press Resume to play.</p>
       <div class="tables">
         <table>
           <caption>Standard boards by speed</caption>
@@ -232,7 +235,6 @@
           <tbody id="dailyScores"></tbody>
         </table>
       </div>
-      <p>Choosing a day replaces the current run. Press Resume to play.</p>
       <p>— means no points recorded. Tab-only scores disappear when you close this tab.</p>
     </details>
     <p id="support">

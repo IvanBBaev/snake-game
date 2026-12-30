@@ -241,7 +241,9 @@ it("compares inactive boards without restarting and leaves native summary activa
     dailyScores: { replaceChildren: vi.fn() },
   };
   const ui = { ...tables, game: canvas, scores: comparison, mode, dailyDate, resume };
-  type Cell = EventTarget & { tag: string; scope?: string; textContent?: string; children: Cell[] };
+  type Cell = EventTarget & {
+    tag: string; scope?: string; textContent?: string; children: Cell[]; disabled?: boolean;
+  };
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
     hasFocus: () => true,
@@ -277,7 +279,13 @@ it("compares inactive boards without restarting and leaves native summary activa
   const rows = () => tables.standardScores.replaceChildren.mock.calls.slice(-1)[0] as Cell[];
   expect(rows()).toHaveLength(3);
   expect(rows()[0].children[0].scope).toBe("row");
-  expect(rows()[0].children[3].textContent).toBe("4");
+  const standard = (size: number, speed: number) => rows()[size].children[speed + 1].children[0];
+  const smallFast = standard(0, 2);
+  expect(smallFast.textContent).toBe("4");
+  expect(standard(1, 1).disabled).toBe(true);
+  standard(1, 1).dispatchEvent(new Event("click"));
+  expect(comparison.open).toBe(true);
+  expect(resume.focus).not.toHaveBeenCalled();
   const week = () => tables.dailyScores.replaceChildren.mock.calls.slice(-1)[0] as Cell[];
   expect(week()).toHaveLength(7);
   expect(week()[0].children[0].textContent).toBe("2026-12-31");
@@ -296,7 +304,8 @@ it("compares inactive boards without restarting and leaves native summary activa
   expect(choose(1)).toBe(chosen);
   scores.set("snake.bestScore.small.fast", "9");
   page.dispatchEvent(Object.assign(new Event("storage"), { key: "snake.bestScore.small.fast", newValue: "9" }));
-  expect(rows()[0].children[3].textContent).toBe("9");
+  expect(standard(0, 2)).toBe(smallFast);
+  expect(smallFast.textContent).toBe("9");
   const enter = Object.assign(new Event("keydown", { cancelable: true }), { code: "Enter" });
   Object.defineProperty(page, "closest", { value: (selector: string) => selector.includes("summary") ? page : null });
   page.dispatchEvent(enter);
@@ -317,10 +326,23 @@ it("compares inactive boards without restarting and leaves native summary activa
   comparison.dispatchEvent(new Event("toggle"));
   expect(week()[2].children[2].textContent).toBe("Current");
   expect(week()[2].children[2].children).toHaveLength(0);
-  comparison.open = false;
-  comparison.dispatchEvent(new Event("toggle"));
-  expect(schedule).toHaveBeenCalledTimes(1);
+  expect(standard(1, 1).disabled).toBe(false);
   expect(write).not.toHaveBeenCalled();
+  smallFast.dispatchEvent(new Event("click"));
+  expect(mode.value).toBe("standard");
+  expect(comparison.open).toBe(false);
+  expect(resume.focus).toHaveBeenCalledTimes(2);
+  expect(render.mock.calls.slice(-1)[0][0]).toMatchObject({ status: "paused", width: 12 });
+  expect(write.mock.calls).toEqual([["snake.size", "small"], ["snake.speed", "fast"]]);
+  comparison.open = true;
+  comparison.dispatchEvent(new Event("toggle"));
+  expect(smallFast.disabled).toBe(true);
+  expect(smallFast.textContent).toBe("9 · Current");
+  expect(standard(1, 1).disabled).toBe(false);
+  comparison.open = false;
+  standard(1, 1).dispatchEvent(new Event("click"));
+  expect(write).toHaveBeenCalledTimes(2);
+  expect(schedule).toHaveBeenCalledTimes(1);
 });
 
 it("pauses through a lost drawing surface and repaints the same board only when restored", async () => {
