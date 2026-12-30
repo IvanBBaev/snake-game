@@ -181,6 +181,11 @@ function main(): void {
     draw();
   }
 
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea && event.storageArea !== window.localStorage) return;
+    const best = records.refresh(boardSize.id, daily?.id, event.key, event.newValue);
+    if (bestEl && best !== undefined) bestEl.textContent = String(best);
+  });
   window.addEventListener("blur", pause);
   window.addEventListener("pagehide", pause);
   document.addEventListener("visibilitychange", () => {

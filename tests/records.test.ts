@@ -73,3 +73,38 @@ describe("board and speed records", () => {
     for (const speed of SPEEDS) expect(tickInterval(speed, 200)).toBe(60);
   });
 });
+
+it("does not overwrite a newer score when another tab has yet to receive its event", () => {
+  const values = storage();
+  const first = createRecords();
+  const second = createRecords();
+  first.record("medium", 4);
+  second.record("medium", 12);
+  expect(first.record("medium", 5)).toBe(12);
+  expect(values.get("snake.bestScore.medium.normal")).toBe("12");
+  const day = "2026-03-19";
+  first.record("medium", 3, day);
+  second.record("medium", 8, day);
+  expect(first.record("medium", 5, day)).toBe(8);
+  expect(values.get("snake.bestScore.daily." + day)).toBe("8");
+});
+
+it("refreshes only the visible record and respects removal or a full clear", () => {
+  const values = storage();
+  const records = createRecords();
+  const key = "snake.bestScore.small.normal";
+  records.record("small", 3);
+  values.set(key, "9");
+  expect(records.refresh("small", undefined, key, "9")).toBe(9);
+  expect(records.refresh("small", undefined, key, "2")).toBe(9);
+  expect(records.refresh("small", "2026-03-19", key, "9")).toBeUndefined();
+  expect(records.refresh("small", undefined, "snake.speed", "fast")).toBeUndefined();
+  expect(records.speed.id).toBe("normal");
+  values.delete(key);
+  expect(records.refresh("small", undefined, key, null)).toBe(0);
+  expect(records.record("small", 0)).toBe(0);
+  records.record("small", 6);
+  values.clear();
+  expect(records.refresh("small", undefined, null, null)).toBe(0);
+  expect(values.size).toBe(0);
+});

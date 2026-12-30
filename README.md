@@ -36,6 +36,7 @@ npm test         # run the Vitest suite
 - A 180° reverse turn is ignored, so you can't instantly fold onto yourself.
 - Changing **Board** or **Speed** starts a fresh game. The **Best** score belongs
   to that combination. Each speed gets faster every five points.
+  A higher best on the same board updates in other open tabs, even while paused.
 - Choose one of six **skins**. The browser remembers the settings and best scores
   locally. An older score without a board or speed appears separately.
 

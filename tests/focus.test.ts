@@ -72,7 +72,7 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   });
   const ui = {
     game: control(), mode: control(), size: control(), speed: control(),
-    dailyDate: control(), replay: control(), resume: control(),
+    dailyDate: control(), replay: control(), resume: control(), best: control(),
   };
   const doc = Object.assign(new EventTarget(), {
     hidden: false,
@@ -91,6 +91,12 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
   await import("../src/main");
   page.dispatchEvent(new Event("blur"));
+  const scoreChanged = (key: string, newValue: string) => {
+    prefs.set(key, newValue);
+    page.dispatchEvent(Object.assign(new Event("storage"), { key, newValue }));
+  };
+  scoreChanged("snake.bestScore.small.fast", "13");
+  expect(ui.best.textContent).toBe("13");
   ui.mode.value = "daily";
   ui.mode.dispatchEvent(new Event("change"));
   expect(ui.dailyDate.textContent).toMatch(/^Daily board · \d{4}-\d{2}-\d{2}$/);
@@ -98,6 +104,11 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.speed.value).toBe("normal");
   expect(ui.size.disabled && ui.speed.disabled).toBe(true);
   expect(ui.replay.hidden).toBe(false);
+  expect(ui.best.textContent).toBe("0");
+  scoreChanged("snake.bestScore.small.fast", "15");
+  expect(ui.best.textContent).toBe("0");
+  scoreChanged("snake.bestScore.daily." + ui.dailyDate.textContent.slice(-10), "7");
+  expect(ui.best.textContent).toBe("7");
   ui.replay.dispatchEvent(new Event("click"));
   expect(schedule).toHaveBeenCalledTimes(1);
   expect(ui.resume.textContent).toBe("Resume");
@@ -108,6 +119,7 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.size.disabled || ui.speed.disabled).toBe(false);
   expect(ui.size.value).toBe("small");
   expect(ui.speed.value).toBe("fast");
+  expect(ui.best.textContent).toBe("15");
   expect(write).not.toHaveBeenCalled();
   expect(schedule).toHaveBeenCalledTimes(1);
   ui.resume.dispatchEvent(new Event("click"));

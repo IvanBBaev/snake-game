@@ -39,6 +39,12 @@ export function createRecords() {
   const scores = new Map<string, number>();
   let speed = speedFor(read("snake.speed"));
 
+  function scoreKey(boardId: string, dailyId?: string): string {
+    return dailyId
+      ? `snake.bestScore.daily.${dailyId}`
+      : `snake.bestScore.${boardId}.${speed.id}`;
+  }
+
   return {
     get speed() {
       return speed;
@@ -50,14 +56,31 @@ export function createRecords() {
     // The old record carries no board or speed information.
     previousBest: scoreOf(read("snake.bestScore")),
     record(boardId: string, score: number, dailyId?: string): number {
-      const key = dailyId
-        ? `snake.bestScore.daily.${dailyId}`
-        : `snake.bestScore.${boardId}.${speed.id}`;
-      const best = scores.get(key) ?? scoreOf(read(key));
+      const key = scoreKey(boardId, dailyId);
+      // A score can change in another tab before its storage event arrives.
+      const best = Math.max(scores.get(key) ?? 0, scoreOf(read(key)));
       const next = Number.isSafeInteger(score) && score > best ? score : best;
       if (next !== best) write(key, String(next));
       scores.set(key, next);
       return next;
+    },
+    // Never echo a storage event back to storage or change this tab's speed.
+    refresh(
+      boardId: string,
+      dailyId: string | undefined,
+      key: string | null,
+      value: string | null,
+    ): number | undefined {
+      const current = scoreKey(boardId, dailyId);
+      if (key === null) {
+        scores.clear();
+      } else {
+        if (value === null) scores.delete(key);
+        if (key !== current) return undefined;
+      }
+      const best = Math.max(scores.get(current) ?? 0, scoreOf(value), scoreOf(read(current)));
+      scores.set(current, best);
+      return best;
     },
   };
 }
