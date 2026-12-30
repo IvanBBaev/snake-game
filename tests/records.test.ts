@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOARD_SIZES } from "../src/boards";
+import { dailyBoard } from "../src/daily";
+import { createGame } from "../src/game";
 import { createRecords, SPEEDS, speedFor, tickInterval } from "../src/records";
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -83,6 +85,50 @@ describe("board and speed records", () => {
     expect(records.dailyBest(day)).toBe("11 (tab only)");
     records.retryAll("small");
     expect(values.get(key)).toBe("11");
+  });
+
+  it("accepts a cleared board but ignores scores requiring more cells than it has", () => {
+    const values = storage();
+    const records = createRecords();
+    values.set("snake.bestScore", "900");
+    for (const { id, width, height } of BOARD_SIZES) {
+      const start = createGame({ width, height, random: () => 0 });
+      const cleared = width * height - start.snake.length;
+      const key = `snake.bestScore.${id}.normal`;
+      values.set(key, String(cleared + 1));
+      expect(records.compare(id)[1]).toBe("—");
+      expect(records.record(id, cleared + 1)).toBe(0);
+      expect(values.get(key)).toBe(String(cleared + 1));
+      expect(records.record(id, 4)).toBe(4);
+      expect(values.get(key)).toBe("4");
+      expect(records.record(id, cleared)).toBe(cleared);
+      expect(createRecords().compare(id)[1]).toBe(String(cleared));
+    }
+    expect(records.previousBest).toBe(900);
+    expect(records.pendingCount).toBe(0);
+  });
+
+  it("never recovers an impossible daily score using the active standard board's size", () => {
+    const values = storage();
+    const records = createRecords();
+    const day = dailyBoard(new Date(2026, 2, 19, 12));
+    const start = createGame(day.create());
+    const cleared = start.width * start.height - start.snake.length;
+    const key = "snake.bestScore.daily." + day.id;
+    values.set(key, "9");
+    records.refresh("large", undefined, key, String(cleared + 1), [day.id]);
+    expect(records.dailyBest(day.id)).toBe("9");
+    records.refresh("large", undefined, key, String(cleared + 1));
+    expect(records.pendingCount).toBe(0);
+    records.retryAll("large");
+    expect(values.get(key)).toBe("9");
+
+    // A real clear can be recovered even while the selected board is smaller.
+    records.refresh("small", undefined, key, String(cleared));
+    expect(records.dailyBest(day.id)).toBe(`${cleared} (tab only)`);
+    records.retryAll("small");
+    expect(values.get(key)).toBe(String(cleared));
+    expect(records.pendingCount).toBe(0);
   });
 
   it("preserves the original ramp at normal speed and a shared minimum interval", () => {

@@ -12,3 +12,4 @@ export const BOARD_SIZES: readonly BoardSize[] = [
   { id: "large", name: "Large · 30×30", width: 30, height: 30 },
 ];
 export const DEFAULT_SIZE_ID = "medium";
+export const INITIAL_SNAKE_LENGTH = 3;

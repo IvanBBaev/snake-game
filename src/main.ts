@@ -1,4 +1,4 @@
-import { BOARD_SIZES, DEFAULT_SIZE_ID, type BoardSize } from "./boards";
+import { BOARD_SIZES, DEFAULT_SIZE_ID, INITIAL_SNAKE_LENGTH, type BoardSize } from "./boards";
 import { dailyBoard, recentBoards } from "./daily";
 import { createRecords, SPEEDS, tickInterval } from "./records";
 import { createRun, createRunComparison, formatDuration } from "./run";
@@ -19,7 +19,7 @@ function getBoardSize(id: string): BoardSize {
 }
 
 function configFor(size: BoardSize): Partial<GameConfig> {
-  return { width: size.width, height: size.height, initialSnakeLength: 3 };
+  return { width: size.width, height: size.height, initialSnakeLength: INITIAL_SNAKE_LENGTH };
 }
 
 function loadSizeId(): string {

@@ -1,3 +1,4 @@
+import { INITIAL_SNAKE_LENGTH } from "./boards";
 import type {
   Direction,
   GameConfig,
@@ -9,7 +10,7 @@ import type {
 const DEFAULT_CONFIG: GameConfig = {
   width: 20,
   height: 20,
-  initialSnakeLength: 3,
+  initialSnakeLength: INITIAL_SNAKE_LENGTH,
   tickIntervalMs: 120,
   random: Math.random,
 };

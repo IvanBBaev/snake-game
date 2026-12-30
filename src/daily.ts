@@ -1,4 +1,4 @@
-import { BOARD_SIZES, DEFAULT_SIZE_ID } from "./boards";
+import { BOARD_SIZES, DEFAULT_SIZE_ID, INITIAL_SNAKE_LENGTH } from "./boards";
 import { speedFor } from "./records";
 import type { GameConfig, RandomFn } from "./types";
 
@@ -29,7 +29,7 @@ export function dailyBoard(date: Date) {
       return {
         width: board.width,
         height: board.height,
-        initialSnakeLength: 3,
+        initialSnakeLength: INITIAL_SNAKE_LENGTH,
         random: dailyRandom(year * 10000 + month * 100 + day),
       };
     },

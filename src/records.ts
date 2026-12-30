@@ -1,4 +1,4 @@
-import { BOARD_SIZES } from "./boards";
+import { BOARD_SIZES, DEFAULT_SIZE_ID, INITIAL_SNAKE_LENGTH } from "./boards";
 
 export const SPEEDS = [
   { id: "relaxed", name: "Relaxed", interval: 160 },
@@ -34,12 +34,26 @@ function write(key: string, value: string): boolean {
   }
 }
 
-function scoreOf(value: string | null | undefined): number {
+// Each point occupies one more cell. A corrupt score above a cleared board
+// would otherwise be unbeatable and could overwrite a real record on retry.
+const clearedScores = new Map(BOARD_SIZES.map(({ id, width, height }) =>
+  [id, width * height - INITIAL_SNAKE_LENGTH] as const,
+));
+
+function possibleScore(score: number, key?: string): boolean {
+  if (!Number.isSafeInteger(score) || score <= 0) return false;
+  if (!key) return true; // The legacy best has no board information.
+  const board = key.split(".")[2];
+  const cleared = clearedScores.get(board === "daily" ? DEFAULT_SIZE_ID : board);
+  return cleared === undefined || score <= cleared;
+}
+
+function scoreOf(value: string | null | undefined, key?: string): number {
   // Check the stored digits first. Number can round a fractional score to
   // an integer that a later retry would write over a real best.
   if (value == null || !/^\d+$/.test(value)) return 0;
   const score = Number(value);
-  return Number.isSafeInteger(score) && score > 0 ? score : 0;
+  return possibleScore(score, key) ? score : 0;
 }
 
 export function createRecords() {
@@ -83,11 +97,11 @@ export function createRecords() {
     if (value === null) forget(key);
     else if (value !== undefined) persistedKeys.add(key);
     const saved = readRecord(key);
-    const stored = scoreOf(saved);
+    const stored = scoreOf(saved, key);
     // Two tabs may both read the old score before either writes. A later
     // lower write leaves the best known score in memory only. Reconcile
     // inactive boards too, without writing in response to a storage event.
-    const notified = saved === null ? 0 : scoreOf(value);
+    const notified = saved === null ? 0 : scoreOf(value, key);
     const best = Math.max(scores.get(key) ?? 0, notified, stored);
     if (stored >= best) pending.delete(key);
     else if (saved != null) pending.add(key);
@@ -99,9 +113,9 @@ export function createRecords() {
   function recordScore(key: string, score: number): number {
     // A score can change in another tab before its storage event arrives.
     const stored = readRecord(key);
-    const persisted = scoreOf(stored);
+    const persisted = scoreOf(stored, key);
     const best = Math.max(scores.get(key) ?? 0, persisted);
-    const next = Number.isSafeInteger(score) && score > best ? score : best;
+    const next = score > best && possibleScore(score, key) ? score : best;
     // The next point or board change can arrive before a storage event.
     // Repair a lower score only when the key still exists and is readable.
     const regressed = stored != null && persisted < best;
@@ -180,7 +194,7 @@ export function createRecords() {
       } else if (key !== current && !scores.has(key)) {
         // Empty comparison cells have no cache entry. A first score may
         // already have been overwritten by a lower one before its event.
-        if (!comparisonDays || !scoreOf(value)) return undefined;
+        if (!comparisonDays || !scoreOf(value, key)) return undefined;
         const standard = BOARD_SIZES.some((board) =>
           SPEEDS.some((speed) => key === scoreKey(board.id, undefined, speed.id)),
         );
