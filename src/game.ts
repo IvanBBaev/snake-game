@@ -46,16 +46,28 @@ export function spawnFood(
   snake: readonly Point[],
   random: RandomFn,
 ): Point | null {
-  const free: Point[] = [];
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const cell = { x, y };
-      if (!occupies(snake, cell)) free.push(cell);
-    }
+  // Keep the row-major rank used by seeded replays, with one random draw
+  // even when a single square is free. Do not retry random occupied cells.
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) {
+    return null;
   }
-  if (free.length === 0) return null;
-  const index = Math.floor(random() * free.length);
-  return free[index];
+  const occupied = new Uint8Array(width * height);
+  let free = occupied.length;
+  for (const { x, y } of snake) {
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= width || y < 0 || y >= height) continue;
+    const index = y * width + x;
+    if (occupied[index]) continue;
+    occupied[index] = 1;
+    free--;
+  }
+  if (free === 0) return null;
+  let rank = Math.floor(random() * free);
+  for (let index = 0; index < occupied.length; index++) {
+    if (occupied[index]) continue;
+    if (rank === 0) return { x: index % width, y: Math.floor(index / width) };
+    rank--;
+  }
+  return null;
 }
 
 export function createGame(config: Partial<GameConfig> = {}): GameState {
@@ -127,9 +139,7 @@ export function tick(state: GameState): GameState {
     return { ...state, direction, status: "gameover" };
   }
 
-  const newSnake: Point[] = eating
-    ? [newHead, ...state.snake]
-    : [newHead, ...state.snake.slice(0, -1)];
+  const newSnake: Point[] = [newHead, ...body];
 
   if (!eating) {
     return { ...state, snake: newSnake, direction };

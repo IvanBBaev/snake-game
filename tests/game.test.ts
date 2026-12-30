@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createGame, setDirection, tick, spawnFood } from "../src/game";
+import { BOARD_SIZES } from "../src/boards";
 import type { GameState, Point, RandomFn } from "../src/types";
 
 /** Deterministic random returning a fixed value. */
@@ -166,4 +167,46 @@ describe("spawnFood", () => {
     }
     expect(spawnFood(2, 2, snake, constant(0))).toBeNull();
   });
+});
+
+describe.each(BOARD_SIZES)("food order on $id replays", ({ width, height }) => {
+  const cells = Array.from({ length: width * height }, (_, i) => ({
+    x: i % width, y: Math.floor(i / width),
+  }));
+
+  it("uses the same row-major rank as an explicit list of free cells", () => {
+    const free = cells.filter((_, i) => i % 7 === 0);
+    const snake = cells.filter((_, i) => i % 7 !== 0).reverse();
+    let calls = 0;
+    for (let rank = 0; rank < free.length; rank++) {
+      const expected = free[rank];
+      const food = spawnFood(width, height, snake, () => {
+        calls++;
+        return (rank + 0.5) / free.length;
+      });
+      expect(food).toEqual(expected);
+    }
+    expect(calls).toBe(free.length);
+  });
+
+  it("reads each body coordinate once even on the last free square", () => {
+    let reads = 0;
+    let draws = 0;
+    const body = cells.slice(0, -1).map((cell) => ({
+      get x() { reads++; return cell.x; },
+      get y() { reads++; return cell.y; },
+    }));
+    const random = () => { draws++; return 0.5; };
+    expect(spawnFood(width, height, body, random)).toEqual(cells[cells.length - 1]);
+    expect(reads).toBe(body.length * 2);
+    expect(draws).toBe(1);
+    expect(spawnFood(width, height, cells, random)).toBeNull();
+    expect(draws).toBe(1);
+  });
+});
+
+it("does not map off-board or repeated points to a different free cell", () => {
+  const body = [{ x: -1, y: 1 }, { x: 2, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }];
+  expect(spawnFood(2, 2, body, constant(0))).toEqual({ x: 1, y: 0 });
+  expect(spawnFood(2, 2, body, constant(0.5))).toEqual({ x: 0, y: 1 });
 });
