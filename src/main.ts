@@ -517,7 +517,10 @@ function main(): void {
     }
     speedSelect.addEventListener("change", () => {
       if (!canReplaceBoard() || daily) return syncBoardSelectors();
-      records.setSpeed(speedSelect.value);
+      const selected = SPEEDS.find((speed) => speed.id === speedSelect.value);
+      if (!selected) return syncBoardSelectors();
+      if (selected.id === records.speed.id) return;
+      records.setSpeed(selected.id);
       restartBoard();
       speedSelect.blur();
     });
@@ -527,7 +530,10 @@ function main(): void {
     populateSizeSelect(sizeSelect, boardSize.id);
     sizeSelect.addEventListener("change", () => {
       if (!canReplaceBoard() || daily) return syncBoardSelectors();
-      boardSize = getBoardSize(sizeSelect.value);
+      const selected = BOARD_SIZES.find((size) => size.id === sizeSelect.value);
+      if (!selected) return syncBoardSelectors();
+      if (selected.id === boardSize.id) return;
+      boardSize = selected;
       saveSizeId(boardSize.id);
       restartBoard();
       // Return focus to the game so arrow keys keep working.
@@ -585,8 +591,8 @@ function main(): void {
     restartBoard();
     canvas.focus({ preventScroll: true });
   });
-  // Changing a selector creates a fresh run. During context loss keep the
-  // current settings even if a pending change arrives after the pause.
+  // Restoration can reset a select before its queued change arrives.
+  // Only a valid, different choice should replace the current run.
   function syncBoardSelectors(): void {
     if (mode) {
       mode.disabled = !boardAvailable;
@@ -654,6 +660,8 @@ function main(): void {
     mode.value = "standard";
     mode.addEventListener("change", () => {
       if (!canReplaceBoard()) return syncBoardSelectors();
+      if (mode.value !== "standard" && mode.value !== "daily") return syncBoardSelectors();
+      if (mode.value === (daily ? "daily" : "standard")) return;
       days = mode.value === "daily" ? recentBoards(new Date()) : [];
       daily = days[0];
       applyMode(false);

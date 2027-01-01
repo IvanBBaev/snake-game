@@ -154,6 +154,14 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect([ui.mode.value, ui.size.value, ui.speed.value]).toEqual(["standard", "small", "fast"]);
   ui.game.dispatchEvent(new Event("contextrestored"));
   expect(ui.mode.disabled || ui.size.disabled || ui.speed.disabled).toBe(false);
+  for (const select of [ui.mode, ui.size, ui.speed]) {
+    select.dispatchEvent(new Event("change"));
+    expect(render.mock.calls.slice(-1)[0][0]).toBe(pausedGame);
+    select.value = "";
+    select.dispatchEvent(new Event("change"));
+    expect([ui.mode.value, ui.size.value, ui.speed.value]).toEqual(["standard", "small", "fast"]);
+  }
+  expect(write).not.toHaveBeenCalled();
   expect(render.mock.calls.slice(-1)[0][0]).toBe(pausedGame);
   Object.defineProperty(page, "localStorage", {
     configurable: true,
@@ -187,6 +195,11 @@ it("switches to a daily board without overwriting settings or resuming a paused 
   expect(ui.replay.disabled).toBe(true);
   ui.replay.dispatchEvent(new Event("click"));
   ui.game.dispatchEvent(new Event("contextrestored"));
+  ui.mode.dispatchEvent(new Event("change"));
+  expect(render.mock.calls.slice(-1)[0][0]).toBe(pausedDaily);
+  ui.mode.value = "";
+  ui.mode.dispatchEvent(new Event("change"));
+  expect(ui.mode.value).toBe("daily");
   expect(render.mock.calls.slice(-1)[0][0]).toBe(pausedDaily);
   expect(ui.replay.disabled).toBe(false);
   expect(ui.size.disabled && ui.speed.disabled).toBe(true);
@@ -921,6 +934,12 @@ it("keeps the active run and settings when a board selector changes after focus 
   expect(write).not.toHaveBeenCalled();
 
   doc.hidden = false;
+  for (const select of [ui.size, ui.speed, ui.mode]) {
+    select.dispatchEvent(new Event("change"));
+    expect(current()).toMatchObject({ status: "paused", snake: moved });
+    expect(ui.runSummary.textContent).toContain("0:00.1");
+  }
+  expect(write).not.toHaveBeenCalled();
   ui.size.value = "large";
   ui.size.dispatchEvent(new Event("change"));
   expect(current()).toMatchObject({ status: "paused", width: 30 });
