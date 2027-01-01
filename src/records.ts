@@ -58,6 +58,8 @@ function scoreOf(value: string | null | undefined, key?: string): number {
 
 export function createRecords() {
   const scores = new Map<string, number>();
+  // Only a best earned locally and not yet saved survives a fresh insertion.
+  // A retry for an overwritten record belongs to the old key instead.
   const pending = new Map<string, "score" | "replacement">();
   // A missing key after back/forward navigation means a removal only if
   // a score was previously on disk. A first failed save has no key yet.
@@ -99,9 +101,11 @@ export function createRecords() {
     const saved = readRecord(key);
     const stored = scoreOf(saved, key);
     const currentWrite = value != null && (saved === value || saved === undefined);
-    // A fresh insertion proves a removal was missed. Drop a best recovered
-    // from oldValue, but keep a local score whose first save failed.
-    if (currentWrite && oldValue === null && pending.get(key) === "replacement") {
+    // A matching insertion after a missed removal also supersedes a
+    // previously saved best, even if the table already saw the lower value.
+    const origin = pending.get(key);
+    if (currentWrite && oldValue === null && origin !== "score" &&
+        (saved === value || origin === "replacement")) {
       scores.delete(key);
       pending.delete(key);
     }
@@ -118,10 +122,9 @@ export function createRecords() {
     // A replacement may be lower or unreadable as a score. If reads are
     // blocked, offer a retry for either write. A removal or a failed read
     // alone is no reason to write the score back.
-    else if (saved != null || (value != null && notified < best)) {
-      const recovered = replaced > Math.max(cached, notified) ||
-        (best === cached && pending.get(key) === "replacement");
-      pending.set(key, recovered ? "replacement" : "score");
+    else if (saved != null || (value != null && notified < best) || pending.has(key)) {
+      const local = best === cached && origin === "score";
+      pending.set(key, local ? "score" : "replacement");
     }
     // Do not retain a new empty key for every day shown in the table.
     if (best || scores.has(key)) scores.set(key, best);
@@ -142,8 +145,8 @@ export function createRecords() {
         persistedKeys.add(key);
         pending.delete(key);
       } else if (score === next || !pending.has(key)) {
-        // A failed retry keeps its origin unless this run earned the best.
-        pending.set(key, "score");
+        // A failed repair of a stored best is not a new local score.
+        pending.set(key, score === next ? "score" : "replacement");
       }
     }
     scores.set(key, next);

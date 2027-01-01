@@ -418,6 +418,55 @@ it("drops a recovered best when an insertion reveals a missed reset", () => {
   expect(values.get(key)).toBe("4");
 });
 
+it.each(["event", "table", "revisit"])("respects recreated saved keys when the %s reads first", (first) => {
+  const values = storage();
+  const records = createRecords();
+  const day = "2026-03-19";
+  const active = "snake.bestScore.medium.normal";
+  const daily = "snake.bestScore.daily." + day;
+  records.record("medium", 12);
+  records.record("medium", 15, day);
+  // The page misses the removals, but receives both new insertions.
+  values.clear();
+  values.set(active, "4");
+  values.set(daily, "3");
+  if (first === "table") {
+    expect(records.compare("medium")[1]).toBe("12 (tab only)");
+    expect(records.dailyBest(day)).toBe("15 (tab only)");
+  }
+  if (first === "revisit") records.revisit("medium");
+  if (first === "revisit") {
+    // This insertion has already been superseded. It cannot confirm a reset.
+    expect(records.refresh("medium", undefined, active, "2", undefined, null)).toBe(12);
+  }
+  expect(records.refresh("medium", undefined, daily, "3", undefined, null)).toBeUndefined();
+  expect(records.refresh("medium", undefined, active, "4", undefined, null)).toBe(4);
+  expect(records.dailyBest(day)).toBe("3");
+  expect(records.pendingCount).toBe(0);
+  expect(records.retryAll("medium")).toBe(4);
+  expect([...values]).toEqual([[active, "4"], [daily, "3"]]);
+});
+
+it("keeps a failed repair distinct from an equally high local score on a recreated key", () => {
+  const key = "snake.bestScore.medium.normal";
+  for (const earned of [0, 12]) {
+    const values = storage();
+    const records = createRecords();
+    records.record("medium", 12);
+    values.delete(key);
+    values.set(key, "4");
+    vi.stubGlobal("localStorage", {
+      getItem: (name: string) => values.get(name) ?? null,
+      setItem() { throw new Error("quota"); },
+    });
+    expect(records.record("medium", earned)).toBe(12);
+    records.retryAll("medium");
+    expect(records.refresh("medium", undefined, key, "4", undefined, null)).toBe(earned || 4);
+    expect(records.pendingCount).toBe(earned ? 1 : 0);
+    expect(values.get(key)).toBe("4");
+  }
+});
+
 it("keeps a failed retry distinct from a best earned locally during the outage", () => {
   const key = "snake.bestScore.medium.normal";
   vi.stubGlobal("localStorage", {

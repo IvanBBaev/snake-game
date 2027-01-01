@@ -87,7 +87,9 @@ npm test         # run the Vitest suite
   If another tab replaces a best score with an invalid value while
   storage is unreadable, you can retry once access returns. The game checks
   for a higher score first. Removing a score or clearing storage discards
-  that pending record.
+  that pending record. If the tab missed a removal, a confirmed new entry
+  for that board replaces the old saved best. A score earned here that
+  could not be saved still qualifies for retry.
 - Open **Compare best scores** to see all nine size and speed combinations
   and the last seven daily records. The dates follow your local calendar when
   you return to the tab, including in Standard mode. Keyboard focus follows
