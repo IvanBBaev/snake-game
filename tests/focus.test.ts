@@ -927,12 +927,13 @@ it("keeps the active run and settings when a board selector changes after focus 
   expect(write).toHaveBeenCalledWith("snake.size", "large");
 });
 
-it("resumes the same daily run after pressing P on the focused Replay button", async () => {
+it.each(["P", "rotation", "frame gap"])("resumes the same daily run after %s with Replay focused", async (reason) => {
   const replay = Object.assign(new EventTarget(), {
     hidden: true, blur: vi.fn(), matches: (selector: string) => selector.includes("#replay"),
   });
   let active: EventTarget = replay;
-  const page = Object.assign(new EventTarget(), { closest: () => active });
+  const orientation = new EventTarget();
+  const page = Object.assign(new EventTarget(), { closest: () => active, screen: { orientation } });
   const ui = {
     game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
     mode: Object.assign(new EventTarget(), { value: "", blur: vi.fn() }),
@@ -945,6 +946,7 @@ it("resumes the same daily run after pressing P on the focused Replay button", a
     documentElement: { style: { setProperty: vi.fn() } },
     getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
   });
+  Object.defineProperty(doc, "activeElement", { get: () => active });
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("document", doc);
   vi.stubGlobal("window", page);
@@ -959,9 +961,12 @@ it("resumes the same daily run after pressing P on the focused Replay button", a
   const moved = current().snake;
   const key = (code: string) =>
     page.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { code }));
-  expect(key("KeyP")).toBe(false);
+  if (reason === "rotation") orientation.dispatchEvent(new Event("change"));
+  else if (reason === "frame gap") frames.shift()!(1120);
+  else expect(key("KeyP")).toBe(false);
   expect(current()).toMatchObject({ status: "paused", snake: moved });
   expect(active).toBe(ui.resume);
+  expect(ui.resume.focus).toHaveBeenCalledOnce();
   // Native activation goes to the focused control unless the page handled Space.
   if (key("Space")) active.dispatchEvent(new Event("click"));
   expect(current()).toMatchObject({ status: "playing", snake: moved });
@@ -972,9 +977,12 @@ it("resumes the same daily run after pressing P on the focused Replay button", a
   key("KeyP");
   expect(current().status).toBe("paused");
   expect(active).toBe(replay);
+  doc.hasFocus.mockReturnValue(true);
+  orientation.dispatchEvent(new Event("change"));
+  expect(active).toBe(replay);
 });
 
-it.each(["blur", "pagehide", "visibilitychange", "late turn"])(
+it.each(["blur", "pagehide", "visibilitychange", "late turn", "rotation"])(
   "offers Resume instead of replacing the daily board on return after %s",
   async (reason) => {
     const ui = {
@@ -990,7 +998,8 @@ it.each(["blur", "pagehide", "visibilitychange", "late turn"])(
       documentElement: { style: { setProperty: vi.fn() } },
       getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
     });
-    const page = Object.assign(new EventTarget(), { closest: () => doc.activeElement });
+    const orientation = new EventTarget();
+    const page = Object.assign(new EventTarget(), { closest: () => doc.activeElement, screen: { orientation } });
     ui.resume.focus.mockImplementation(() => { doc.activeElement = ui.resume; });
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("document", doc);
@@ -1011,7 +1020,8 @@ it.each(["blur", "pagehide", "visibilitychange", "late turn"])(
       doc.dispatchEvent(new Event(reason));
     } else if (reason === "late turn") {
       page.dispatchEvent(Object.assign(new Event("keydown"), { code: "ArrowUp" }));
-    } else page.dispatchEvent(new Event(reason));
+    } else if (reason === "rotation") orientation.dispatchEvent(new Event("change"));
+    else page.dispatchEvent(new Event(reason));
     expect(current()).toMatchObject({ status: "paused", snake: moved });
     doc.hidden = false;
     doc.dispatchEvent(new Event("visibilitychange"));

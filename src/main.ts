@@ -376,7 +376,10 @@ function main(): void {
     // Between steps the board is identical. Keep measuring time without
     // repainting all the cells at the display refresh rate.
     if (before === run.state) scheduleFrame();
-    else draw();
+    else {
+      draw();
+      if (run.state.status === "paused") offerResumeOnReplay();
+    }
   }
 
   function pause(): void {
@@ -385,6 +388,13 @@ function main(): void {
     nextFrame = undefined;
     run.pause();
     draw();
+  }
+
+  // Keep the next Space or Enter from discarding a newly paused daily run.
+  function offerResumeOnReplay(): void {
+    if (daily && replay && boardAvailable && !comparison?.open && document.activeElement === replay) {
+      resume?.focus({ preventScroll: true });
+    }
   }
 
   // A tab switch can leave the destructive Replay action focused. Remember
@@ -401,9 +411,7 @@ function main(): void {
     if (!pausedOnReplay || document.hidden || !document.hasFocus()) return;
     const samePause = pausedOnReplay === run.state;
     pausedOnReplay = undefined;
-    if (samePause && boardAvailable && !comparison?.open && document.activeElement === replay) {
-      resume?.focus({ preventScroll: true });
-    }
+    if (samePause) offerResumeOnReplay();
   }
 
   function resumeOrRestart(): void {
@@ -451,7 +459,11 @@ function main(): void {
   window.addEventListener("pagehide", pauseForBackground);
   // A rotation can keep the tab focused while changing the coordinate
   // system under a held swipe. A resize alone need not interrupt play.
-  window.screen?.orientation?.addEventListener("change", pause);
+  window.screen?.orientation?.addEventListener("change", () => {
+    if (!ensureActive()) return;
+    pause();
+    offerResumeOnReplay();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pauseForBackground();
     else returnToPage();
