@@ -925,6 +925,53 @@ it("keeps the active run and settings when a board selector changes after focus 
   expect(write).toHaveBeenCalledWith("snake.size", "large");
 });
 
+it("resumes the same daily run after pressing P on the focused Replay button", async () => {
+  const replay = Object.assign(new EventTarget(), {
+    hidden: true, blur: vi.fn(), matches: (selector: string) => selector.includes("#replay"),
+  });
+  let active: EventTarget = replay;
+  const page = Object.assign(new EventTarget(), { closest: () => active });
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
+    mode: Object.assign(new EventTarget(), { value: "", blur: vi.fn() }),
+    replay,
+    resume: Object.assign(new EventTarget(), { hidden: true, focus: vi.fn() }),
+  };
+  ui.resume.focus.mockImplementation(() => { active = ui.resume; });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: vi.fn(() => true),
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+  await import("../src/main");
+  ui.mode.value = "daily";
+  ui.mode.dispatchEvent(new Event("change"));
+  const current = () => render.mock.calls.slice(-1)[0][0];
+  frames.shift()!(0);
+  frames.shift()!(120);
+  const moved = current().snake;
+  const key = (code: string) =>
+    page.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { code }));
+  expect(key("KeyP")).toBe(false);
+  expect(current()).toMatchObject({ status: "paused", snake: moved });
+  expect(active).toBe(ui.resume);
+  // Native activation goes to the focused control unless the page handled Space.
+  if (key("Space")) active.dispatchEvent(new Event("click"));
+  expect(current()).toMatchObject({ status: "playing", snake: moved });
+  expect(replay.blur).not.toHaveBeenCalled();
+
+  active = replay;
+  doc.hasFocus.mockReturnValue(false);
+  key("KeyP");
+  expect(current().status).toBe("paused");
+  expect(active).toBe(replay);
+});
+
 it("keeps daily progress when a delayed replay arrives outside the foreground", async () => {
   const page = new EventTarget();
   const ui = {

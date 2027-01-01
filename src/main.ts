@@ -435,18 +435,26 @@ function main(): void {
     if (document.hidden) pause();
     else refreshDays();
   });
+  // P can arrive with Replay focused. The next Space or Enter should
+  // continue this run instead of activating Replay and discarding it.
+  function pauseByPlayer(): void {
+    if (!ensureActive()) return;
+    pause();
+    resume?.focus({ preventScroll: true });
+  }
   preventHeldActivation(pauseButton);
   preventHeldActivation(resume);
-  pauseButton?.addEventListener("click", () => {
-    if (run.state.status !== "playing") return;
-    pause();
-    resume?.focus();
-  });
+  pauseButton?.addEventListener("click", pauseByPlayer);
   resume?.addEventListener("click", () => {
     resumeOrRestart();
     if (run.state.status === "playing") canvas.focus({ preventScroll: true });
   });
-  attachInput(window, { onDirection: turn, onRestart: resumeOrRestart, onPause: pause });
+  attachInput(window, {
+    onDirection: turn,
+    onRestart: resumeOrRestart,
+    onPause: pauseByPlayer,
+    isPlaying: () => run.state.status === "playing",
+  });
 
   function restartBoard(startPaused = false): void {
     shownScore = -1;

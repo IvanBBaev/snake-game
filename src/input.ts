@@ -62,6 +62,7 @@ export interface InputHandlers {
   onDirection: (dir: Direction) => void;
   onRestart: () => void;
   onPause?: () => void;
+  isPlaying?: () => boolean;
 }
 
 /**
@@ -78,9 +79,11 @@ export function attachInput(
     if (ke.defaultPrevented || ke.isComposing || ke.altKey || ke.ctrlKey || ke.metaKey) return;
     const target = ke.target as HTMLElement | null;
     const control = target?.closest?.("select, input, button, summary, textarea, a, [contenteditable]");
-    // A turn button keeps focus after keyboard activation. Keep steering
-    // and pausing available there without taking over its native click.
-    if (control && !control.matches?.("#turns button:enabled")) return;
+    // A failed save keeps focus on Retry, and a keyboard player can tab
+    // through the actions during play. Enter and Space still belong to them.
+    if (control && !control.matches?.("#turns button:enabled")) {
+      if (!handlers.isPlaying?.() || !control.matches?.("button:is(#pause, #replay, #retryRecord):enabled")) return;
+    }
     const physical = codeToDirection(ke.code);
     const pause = ke.code === "KeyP" || (!physical && (ke.key === "p" || ke.key === "P"));
     if (pause && handlers.onPause) {

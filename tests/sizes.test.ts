@@ -75,6 +75,45 @@ describe.each(BOARD_SIZES)("rapid input on $id", ({ width, height }) => {
     expect(key("ArrowDown")).toBe(false);
   });
 
+  it("keeps steering and pause available after a failed retry without taking over native clicks", () => {
+    const run = setup();
+    let focused = "#retryRecord";
+    const control = {
+      matches: (selector: string) => selector.startsWith("button:is(") && selector.includes(focused),
+    };
+    const page = Object.assign(new EventTarget(), { closest: () => control });
+    const detach = attachInput(page as unknown as Window, {
+      onDirection: run.move,
+      onRestart: () => { throw new Error("use the focused button"); },
+      onPause: run.pause,
+      isPlaying: () => run.state.status === "playing",
+    });
+    const key = (code: string) => {
+      const event = Object.assign(new Event("keydown", { cancelable: true }), { code });
+      page.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    run.frame(0, 120);
+    expect(key("ArrowUp")).toBe(true);
+    expect(key("Space")).toBe(false);
+    expect(key("Enter")).toBe(false);
+    run.frame(120, 120);
+    expect(run.state.snake[0]).toEqual({ x, y: y - 1 });
+    focused = "#speed";
+    expect(key("ArrowDown")).toBe(false);
+    focused = "#replay";
+    expect(key("KeyA")).toBe(true);
+    run.frame(240, 120);
+    expect(run.state.snake[0]).toEqual({ x: x - 1, y: y - 1 });
+    focused = "#pause";
+    expect(key("KeyP")).toBe(true);
+    expect(run.state.status).toBe("paused");
+    focused = "#retryRecord";
+    expect(key("ArrowRight")).toBe(false);
+    expect(key("Enter")).toBe(false);
+    detach();
+  });
+
   it("does not undo a new turn when an earlier key repeats", () => {
     const run = setup();
     const page = new EventTarget();
