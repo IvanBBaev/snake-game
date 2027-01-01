@@ -104,9 +104,10 @@ export function createRecords() {
     const notified = saved === null ? 0 : scoreOf(value, key);
     const best = Math.max(scores.get(key) ?? 0, notified, stored);
     if (stored >= best) pending.delete(key);
-    // A lower write can arrive while a storage read is blocked. Offer
-    // recovery even then, but let retry re-read before attempting a write.
-    else if (saved != null || (notified > 0 && notified < best)) pending.add(key);
+    // A replacement may be lower or unreadable as a score. If reads are
+    // blocked, offer a retry for either write. A removal or a failed read
+    // alone is no reason to write the score back.
+    else if (saved != null || (value != null && notified < best)) pending.add(key);
     // Do not retain a new empty key for every day shown in the table.
     if (best || scores.has(key)) scores.set(key, best);
     return { best, unavailable: saved === undefined };

@@ -543,6 +543,45 @@ it("offers recovery for lower writes received while reads are blocked and verifi
   expect(records.pendingCount).toBe(0);
 });
 
+it.each(["", "0", "9.0000000000000001", "999"])(
+  "offers to recover known scores replaced with %j while reads are blocked",
+  (replacement) => {
+    const values = storage();
+    const records = createRecords();
+    const day = "2026-03-19";
+    const daily = "snake.bestScore.daily." + day;
+    const active = "snake.bestScore.small.normal";
+    records.record("small", 8);
+    records.record("medium", 6, day);
+    let blocked = true;
+    const setItem = vi.fn((key: string, value: string) => values.set(key, value));
+    vi.stubGlobal("localStorage", {
+      getItem(key: string) {
+        if (blocked) throw new Error("unavailable");
+        return values.get(key) ?? null;
+      },
+      setItem,
+    });
+
+    for (const key of [active, daily]) {
+      values.set(key, replacement);
+      records.refresh("small", undefined, key, replacement);
+    }
+    expect(records.pendingCount).toBe(2);
+    expect(records.dailyBest(day)).toBe("6 (tab only)");
+    expect(records.retryAll("small")).toBe(8);
+    expect(setItem).not.toHaveBeenCalled();
+
+    // A higher daily score arrives before the retry can read storage.
+    values.set(daily, "12");
+    blocked = false;
+    expect(records.retryAll("small")).toBe(8);
+    expect(setItem.mock.calls).toEqual([[active, "8"]]);
+    expect(records.dailyBest(day)).toBe("12");
+    expect(records.pendingCount).toBe(0);
+  },
+);
+
 it("spots a lower write or a cleared record even before the storage event arrives", () => {
   const values = storage();
   const records = createRecords();

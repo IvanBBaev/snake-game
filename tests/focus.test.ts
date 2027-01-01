@@ -611,7 +611,8 @@ it.each([
   { focused: true, lost: true, manual: false },
   { focused: true, lost: true, manual: true },
   { focused: true, lost: false, manual: false, comparing: true },
-])("keeps keyboard focus usable when the retry button disappears %o", async ({ focused, lost, manual, comparing = false }) => {
+  { focused: true, lost: false, manual: true, blocked: true },
+])("keeps keyboard focus usable when the retry button disappears %o", async ({ focused, lost, manual, comparing = false, blocked = false }) => {
   const page = new EventTarget();
   const heading = Object.assign(new EventTarget(), { focus: vi.fn() });
   const ui = {
@@ -634,17 +635,28 @@ it.each([
     values.set(key, newValue);
     page.dispatchEvent(Object.assign(new Event("storage"), { key, newValue }));
   }
+  let unreadable = false;
   vi.stubGlobal("window", page);
   vi.stubGlobal("document", doc);
   vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(7));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
   vi.stubGlobal("localStorage", {
-    getItem: (name: string) => values.get(name) ?? null,
+    getItem(name: string) {
+      if (unreadable) throw new Error("unavailable");
+      return values.get(name) ?? null;
+    },
     setItem: (name: string, value: string) => values.set(name, value),
   });
   await import("../src/main");
-  update("4");
+  unreadable = blocked;
+  update(blocked ? "invalid" : "4");
   expect(ui.unsavedRecord.hidden).toBe(false);
+  if (blocked) {
+    ui.retryRecord.dispatchEvent(new Event("click"));
+    expect(ui.unsavedRecord.hidden).toBe(false);
+    expect(values.get(key)).toBe("invalid");
+    unreadable = false;
+  }
   doc.activeElement = focused ? ui.retryRecord : heading;
   ui.scores.open = comparing;
   if (lost) ui.game.dispatchEvent(new Event("contextlost"));

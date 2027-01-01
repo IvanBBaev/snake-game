@@ -78,7 +78,10 @@ npm test         # run the Vitest suite
   including dates outside the recent list. A higher score from another tab wins.
   Only scores that still need saving remain in the count. If simultaneous
   saves leave a lower record in storage, the higher score is marked **tab only**
-  for retry. Removing a score or clearing storage discards that pending record.
+  for retry. If another tab replaces a best score with an invalid value while
+  storage is unreadable, you can retry once access returns. The game checks
+  for a higher score first. Removing a score or clearing storage discards
+  that pending record.
 - Open **Compare best scores** to see all nine size and speed combinations
   and the last seven daily records. The dates follow your local calendar when
   you return to the tab, including in Standard mode. Keyboard focus follows
