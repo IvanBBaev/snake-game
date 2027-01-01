@@ -502,6 +502,47 @@ it("honors a missed removal after a write event arrived during a read failure", 
   expect(values.has(key)).toBe(false);
 });
 
+it("offers recovery for lower writes received while reads are blocked and verifies each before saving", () => {
+  const values = storage();
+  const records = createRecords();
+  const day = "2026-03-19";
+  const active = "snake.bestScore.medium.normal";
+  const past = "snake.bestScore.daily." + day;
+  const removed = "snake.bestScore.small.normal";
+  records.record("medium", 11);
+  records.record("medium", 7, day);
+  records.record("small", 6);
+  const setItem = vi.fn((key: string, value: string) => values.set(key, value));
+  let blocked = true;
+  vi.stubGlobal("localStorage", {
+    getItem(key: string) {
+      if (blocked) throw new Error("unavailable");
+      return values.get(key) ?? null;
+    },
+    setItem,
+  });
+  // An unavailable read alone gives no evidence that a score was lost.
+  records.revisit("medium");
+  expect(records.pendingCount).toBe(0);
+  for (const key of [active, past, removed]) {
+    values.set(key, "3");
+    records.refresh("medium", undefined, key, "3");
+  }
+  expect(records.pendingCount).toBe(3);
+  expect(records.dailyBest(day)).toBe("7 (tab only)");
+  expect(records.retryAll("medium")).toBe(11);
+  expect(setItem).not.toHaveBeenCalled();
+
+  values.set(past, "15");
+  values.delete(removed);
+  blocked = false;
+  expect(records.retryAll("medium")).toBe(11);
+  expect(setItem.mock.calls).toEqual([[active, "11"]]);
+  expect(records.dailyBest(day)).toBe("15");
+  expect(records.cachedBest("small")).toBe(0);
+  expect(records.pendingCount).toBe(0);
+});
+
 it("spots a lower write or a cleared record even before the storage event arrives", () => {
   const values = storage();
   const records = createRecords();
