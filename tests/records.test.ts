@@ -371,6 +371,106 @@ it("keeps a racing first best for empty comparison cells without accepting unrel
   expect(records.pendingCount).toBe(0);
 });
 
+it("recovers a missed best from the replacing write on a visible comparison cell", () => {
+  const values = storage();
+  const records = createRecords();
+  const days = ["2026-03-19"];
+  const daily = "snake.bestScore.daily." + days[0];
+  const other = "snake.bestScore.small.fast";
+  // The earlier writes arrived with the comparison closed and went uncached.
+  for (const key of [daily, other]) {
+    values.set(key, "12");
+    records.refresh("medium", undefined, key, "12");
+  }
+  // The comparison opens just as two other tabs replace those scores.
+  values.set(daily, "3");
+  values.set(other, "invalid");
+  records.refresh("medium", undefined, daily, "3", days, "12");
+  records.refresh("medium", undefined, other, "invalid", days, "12");
+  expect(records.dailyBest(days[0])).toBe("12 (tab only)");
+  expect(records.compare("small")[2]).toBe("12 (tab only)");
+  expect(records.pendingCount).toBe(2);
+  expect(values.get(other)).toBe("invalid");
+  expect(values.get(daily)).toBe("3");
+  values.set(daily, "15");
+  records.retryAll("medium");
+  expect(values.get(other)).toBe("12");
+  expect(values.get(daily)).toBe("15");
+  expect(records.pendingCount).toBe(0);
+});
+
+it("drops a recovered best when an insertion reveals a missed reset", () => {
+  const values = storage();
+  const records = createRecords();
+  const key = "snake.bestScore.medium.normal";
+  values.set(key, "3");
+  expect(records.refresh("medium", undefined, key, "3", undefined, "12")).toBe(12);
+  expect(records.compare("medium")[1]).toBe("12 (tab only)");
+  // An older insertion notification does not match the stored value.
+  expect(records.refresh("medium", undefined, key, "2", undefined, null)).toBe(12);
+  expect(records.pendingCount).toBe(1);
+  // The key was removed and recreated while this page was suspended.
+  values.delete(key);
+  values.set(key, "4");
+  expect(records.refresh("medium", undefined, key, "4", undefined, null)).toBe(4);
+  expect(records.pendingCount).toBe(0);
+  expect(records.retryAll("medium")).toBe(4);
+  expect(values.get(key)).toBe("4");
+});
+
+it("keeps a failed retry distinct from a best earned locally during the outage", () => {
+  const key = "snake.bestScore.medium.normal";
+  vi.stubGlobal("localStorage", {
+    getItem() { throw new Error("offline"); },
+    setItem: vi.fn(),
+  });
+  for (const score of [0, 12, 14]) {
+    const records = createRecords();
+    records.refresh("medium", undefined, key, "3", undefined, "12");
+    if (score) records.record("medium", score);
+    records.retryAll("medium");
+    expect(records.refresh("medium", undefined, key, "4", undefined, null)).toBe(score || 4);
+    expect(records.pendingCount).toBe(score ? 1 : 0);
+  }
+});
+
+it("preserves a failed local score across a first insertion by another tab", () => {
+  const values = new Map<string, string>();
+  const key = "snake.bestScore.medium.normal";
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem() { throw new Error("quota"); },
+  });
+  const records = createRecords();
+  records.record("medium", 9);
+  values.set(key, "3");
+  // The comparison may already have seen the key before its event.
+  expect(records.compare("medium")[1]).toBe("9 (tab only)");
+  expect(records.refresh("medium", undefined, key, "3", undefined, null)).toBe(9);
+  expect(records.pendingCount).toBe(1);
+  expect(values.get(key)).toBe("3");
+});
+
+it("ignores invalid, removed, superseded and unrelated replacement history", () => {
+  const values = storage();
+  const records = createRecords();
+  const active = "snake.bestScore.small.normal";
+  values.set(active, "6");
+  for (const invalid of ["999", "11.2", "0", ""]) {
+    expect(records.refresh("small", undefined, active, "6", undefined, invalid)).toBe(6);
+  }
+  expect(records.refresh("small", undefined, active, "3", undefined, "19")).toBe(6);
+  values.delete(active);
+  expect(records.refresh("small", undefined, active, null, undefined, "6")).toBe(0);
+  expect(records.refresh("small", undefined, active, "4", undefined, "13")).toBe(0);
+  const other = "snake.bestScore.daily.2025-01-01";
+  values.set(other, "0");
+  records.refresh("small", undefined, other, "0", ["2026-03-19"], "14");
+  expect(records.pendingCount).toBe(0);
+  expect(records.retryAll("small")).toBe(0);
+  expect([...values]).toEqual([[other, "0"]]);
+});
+
 it("respects a removal after a conflict, including an older delayed notification", () => {
   const values = storage();
   const records = createRecords();

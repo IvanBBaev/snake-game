@@ -78,7 +78,9 @@ npm test         # run the Vitest suite
   including dates outside the recent list. A higher score from another tab wins.
   Only scores that still need saving remain in the count. If simultaneous
   saves leave a lower record in storage, the higher score is marked **tab only**
-  for retry. If another tab replaces a best score with an invalid value while
+  for retry. A replacement notice can also recover a higher score this tab
+  missed while the comparison was closed or storage was unavailable.
+  If another tab replaces a best score with an invalid value while
   storage is unreadable, you can retry once access returns. The game checks
   for a higher score first. Removing a score or clearing storage discards
   that pending record.

@@ -58,7 +58,7 @@ function scoreOf(value: string | null | undefined, key?: string): number {
 
 export function createRecords() {
   const scores = new Map<string, number>();
-  const pending = new Set<string>();
+  const pending = new Map<string, "score" | "replacement">();
   // A missing key after back/forward navigation means a removal only if
   // a score was previously on disk. A first failed save has no key yet.
   const persistedKeys = new Set<string>();
@@ -91,23 +91,38 @@ export function createRecords() {
     return saved;
   }
 
-  function observe(key: string, value?: string | null) {
+  function observe(key: string, value?: string | null, oldValue?: string | null) {
     // A write proves the key existed even if it was removed again before
     // this event arrived. Let the current read detect that removal.
     if (value === null) forget(key);
     else if (value !== undefined) persistedKeys.add(key);
     const saved = readRecord(key);
     const stored = scoreOf(saved, key);
+    const currentWrite = value != null && (saved === value || saved === undefined);
+    // A fresh insertion proves a removal was missed. Drop a best recovered
+    // from oldValue, but keep a local score whose first save failed.
+    if (currentWrite && oldValue === null && pending.get(key) === "replacement") {
+      scores.delete(key);
+      pending.delete(key);
+    }
     // Two tabs may both read the old score before either writes. A later
     // lower write leaves the best known score in memory only. Reconcile
     // inactive boards too, without writing in response to a storage event.
     const notified = saved === null ? 0 : scoreOf(value, key);
-    const best = Math.max(scores.get(key) ?? 0, notified, stored);
+    // A replacement may be our only notice of the previous high score.
+    // Ignore its old value on removal or if the replacement is already stale.
+    const replaced = currentWrite ? scoreOf(oldValue, key) : 0;
+    const cached = scores.get(key) ?? 0;
+    const best = Math.max(cached, notified, stored, replaced);
     if (stored >= best) pending.delete(key);
     // A replacement may be lower or unreadable as a score. If reads are
     // blocked, offer a retry for either write. A removal or a failed read
     // alone is no reason to write the score back.
-    else if (saved != null || (value != null && notified < best)) pending.add(key);
+    else if (saved != null || (value != null && notified < best)) {
+      const recovered = replaced > Math.max(cached, notified) ||
+        (best === cached && pending.get(key) === "replacement");
+      pending.set(key, recovered ? "replacement" : "score");
+    }
     // Do not retain a new empty key for every day shown in the table.
     if (best || scores.has(key)) scores.set(key, best);
     return { best, unavailable: saved === undefined };
@@ -126,8 +141,9 @@ export function createRecords() {
       if (persisted >= next || (stored !== undefined && write(key, String(next)))) {
         persistedKeys.add(key);
         pending.delete(key);
-      } else {
-        pending.add(key);
+      } else if (score === next || !pending.has(key)) {
+        // A failed retry keeps its origin unless this run earned the best.
+        pending.set(key, "score");
       }
     }
     scores.set(key, next);
@@ -167,7 +183,7 @@ export function createRecords() {
     retryAll(boardId: string, dailyId?: string): number {
       // Include dates outside the recent list and every speed used in this tab.
       const current = scoreKey(boardId, dailyId);
-      for (const key of pending) {
+      for (const key of pending.keys()) {
         if (key !== current) recordScore(key, 0);
       }
       return recordScore(current, 0);
@@ -188,6 +204,7 @@ export function createRecords() {
       key: string | null,
       value: string | null,
       comparisonDays?: Iterable<string>,
+      oldValue?: string | null,
     ): number | undefined {
       const current = scoreKey(boardId, dailyId);
       if (key === null) {
@@ -197,14 +214,16 @@ export function createRecords() {
       } else if (key !== current && !scores.has(key)) {
         // Empty comparison cells have no cache entry. A first score may
         // already have been overwritten by a lower one before its event.
-        if (!comparisonDays || !scoreOf(value, key)) return undefined;
+        if (!comparisonDays || value === null || (!scoreOf(value, key) && !scoreOf(oldValue, key))) {
+          return undefined;
+        }
         const standard = BOARD_SIZES.some((board) =>
           SPEEDS.some((speed) => key === scoreKey(board.id, undefined, speed.id)),
         );
         if (!standard && ![...comparisonDays].some((day) => key === scoreKey("", day))) return undefined;
       }
       const changed = key ?? current;
-      const { best } = observe(changed, value);
+      const { best } = observe(changed, value, oldValue);
       return changed === current ? best : undefined;
     },
   };

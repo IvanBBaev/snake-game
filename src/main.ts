@@ -434,7 +434,7 @@ function main(): void {
     // Reconcile and render the same local dates, independent of the old rows.
     const week = comparison?.open ? recentBoards(new Date()) : undefined;
     const best = records.refresh(
-      boardSize.id, daily?.id, event.key, event.newValue, week?.map(({ id }) => id),
+      boardSize.id, daily?.id, event.key, event.newValue, week?.map(({ id }) => id), event.oldValue,
     );
     if (best !== undefined || event.key?.startsWith("snake.bestScore.")) showScores(false, week);
   });

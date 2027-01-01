@@ -605,6 +605,48 @@ it("keeps the retry action available on a different board and clears it after sa
   expect(canvas.focus).toHaveBeenCalledOnce();
 });
 
+it("offers the replaced score when the tab missed the earlier write", async () => {
+  const page = new EventTarget();
+  const ui = {
+    game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
+    best: { textContent: "" },
+    unsavedRecord: { hidden: true },
+    retryRecord: new EventTarget(),
+  };
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  });
+  const key = "snake.bestScore.medium.normal";
+  const values = new Map([[key, "12"]]);
+  let blocked = true;
+  const setItem = vi.fn((name: string, value: string) => values.set(name, value));
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(7));
+  vi.stubGlobal("localStorage", {
+    getItem(name: string) {
+      if (blocked) throw new Error("unavailable");
+      return values.get(name) ?? null;
+    },
+    setItem,
+  });
+  await import("../src/main");
+  expect(ui.best.textContent).toBe("0");
+  values.set(key, "3");
+  page.dispatchEvent(Object.assign(new Event("storage"), { key, oldValue: "12", newValue: "3" }));
+  expect(ui.best.textContent).toBe("12");
+  expect(ui.unsavedRecord.hidden).toBe(false);
+  ui.retryRecord.dispatchEvent(new Event("click"));
+  expect(setItem).not.toHaveBeenCalled();
+  blocked = false;
+  ui.retryRecord.dispatchEvent(new Event("click"));
+  expect(setItem.mock.calls).toEqual([[key, "12"]]);
+  expect(ui.unsavedRecord.hidden).toBe(true);
+});
+
 it.each([
   { focused: true, lost: false, manual: false },
   { focused: false, lost: false, manual: false },
