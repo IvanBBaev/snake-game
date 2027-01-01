@@ -36,6 +36,7 @@ export function createMoveReview(run: Pick<ReturnType<typeof createRun>, "review
 
   let move: number | undefined;
   let available = false;
+  let recoverFocus: HTMLButtonElement | HTMLInputElement | undefined;
 
   function close(): void {
     move = undefined;
@@ -65,6 +66,11 @@ export function createMoveReview(run: Pick<ReturnType<typeof createRun>, "review
   });
 
   return (ready: boolean): GameState | undefined => {
+    // Disabling a focused control on canvas loss moves keyboard input to
+    // the page. Remember it before the browser clears activeElement.
+    if (available && !ready) {
+      recoverFocus = [toggle, slider].find((control) => control === document.activeElement);
+    }
     available = ready;
     const latest = run.review();
     if (!latest && toggle.hidden && move === undefined) return undefined;
@@ -76,13 +82,22 @@ export function createMoveReview(run: Pick<ReturnType<typeof createRun>, "review
     toggle.textContent = step ? "Back to result" : "Review moves";
     panel.hidden = !step;
     slider.disabled = !step || !ready;
-    if (!step) return undefined;
-    slider.min = String(step.first);
-    slider.max = String(step.last);
-    slider.value = String(step.move);
-    const text = `Before move ${step.move} of ${step.last} · ${formatDuration(step.atMs)} · ${step.before.nextDirection} · ${describeMove(step.before, step.outcome)}`;
-    slider.setAttribute("aria-valuetext", text);
-    caption.textContent = text;
-    return step.before;
+    if (step) {
+      slider.min = String(step.first);
+      slider.max = String(step.last);
+      slider.value = String(step.move);
+      const text = `Before move ${step.move} of ${step.last} · ${formatDuration(step.atMs)} · ${step.before.nextDirection} · ${describeMove(step.before, step.outcome)}`;
+      slider.setAttribute("aria-valuetext", text);
+      caption.textContent = text;
+    }
+    if (ready && recoverFocus) {
+      const control = recoverFocus;
+      recoverFocus = undefined;
+      if (!control.disabled && !control.hidden && document.activeElement === document.body &&
+          !document.hidden && document.hasFocus()) {
+        control.focus({ preventScroll: true });
+      }
+    }
+    return step?.before;
   };
 }

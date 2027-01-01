@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { attachTurnButtons } from "../src/input";
+import { createMoveReview } from "../src/review";
+import { createRun } from "../src/run";
 
 const render = vi.hoisted(() => vi.fn());
 vi.mock("../src/renderer", () => ({
@@ -1268,6 +1270,53 @@ it("pauses on screen rotation, discards the old gesture and waits for a new acti
   point("pointerup", 100);
   frames[3](1240);
   expect(last().direction).toBe("down");
+});
+
+it.each([
+  { control: "reviewMove", restore: true },
+  { control: "reviewMoves", restore: true },
+  { control: "reviewMove", restore: false, other: true },
+  { control: "reviewMoves", restore: false, hidden: true },
+  { control: "reviewMove", restore: false, blurred: true },
+] as const)("recovers review focus once after canvas loss %o", (scenario) => {
+  const element = () => Object.assign(new EventTarget(), {
+    hidden: false, disabled: false, focus: vi.fn(), setAttribute: vi.fn(),
+  });
+  const ui = {
+    reviewMoves: element(), reviewMove: element(), reviewPanel: element(), reviewCaption: element(),
+  };
+  const body = new EventTarget();
+  let active: ReturnType<typeof element> | undefined;
+  const doc = {
+    body, hidden: false, hasFocus: () => !("blurred" in scenario),
+    get activeElement() {
+      if (active?.disabled) active = undefined;
+      return active ?? body;
+    },
+    getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+  };
+  vi.stubGlobal("document", doc);
+  const run = createRun({ random: () => 0 });
+  run.frame(0, 120);
+  run.frame(1200, 120);
+  const review = createMoveReview(run, () => { review(true); });
+  review(true);
+  if (scenario.control === "reviewMove") ui.reviewMoves.dispatchEvent(new Event("click"));
+  const control = ui[scenario.control];
+  control.focus.mockClear();
+  active = control;
+  review(false);
+  expect(doc.activeElement).toBe(body);
+  review(false);
+  if ("other" in scenario) active = element();
+  doc.hidden = "hidden" in scenario;
+  review(true);
+  expect(control.focus).toHaveBeenCalledTimes(scenario.restore ? 1 : 0);
+  if (scenario.restore) expect(control.focus).toHaveBeenCalledWith({ preventScroll: true });
+  active = undefined;
+  doc.hidden = false;
+  review(true);
+  expect(control.focus).toHaveBeenCalledTimes(scenario.restore ? 1 : 0);
 });
 
 it("reviews a completed run without replaying it, changing records or losing the selected move", async () => {
