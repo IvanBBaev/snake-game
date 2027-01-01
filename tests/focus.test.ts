@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { attachTurnButtons } from "../src/input";
 import { createMoveReview } from "../src/review";
 import { createRun } from "../src/run";
@@ -7,6 +7,11 @@ const render = vi.hoisted(() => vi.fn());
 vi.mock("../src/renderer", () => ({
   createRenderer: () => ({ render }),
 }));
+
+beforeEach(() => {
+  // Synthetic frame timestamps start at zero, independent of process uptime.
+  vi.stubGlobal("performance", { now: () => 0 });
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -894,6 +899,40 @@ it("pauses a focused board after sleep without racing through missed frames", as
   expect(render.mock.calls[3][0]).toMatchObject({ status: "playing", snake: position });
   frames.shift()!(90_120);
   expect(render.mock.calls[4][0].snake).not.toEqual(position);
+});
+
+it.each([40, 990])("ignores the %i ms of a frame that predate Resume", async (lead) => {
+  let time = 0;
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, focus: vi.fn() });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => id === "game" ? canvas : null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("performance", { now: () => time });
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+  await import("../src/main");
+  const current = () => render.mock.calls.slice(-1)[0][0];
+  const key = (code: string) => page.dispatchEvent(Object.assign(new Event("keydown"), { code }));
+  const initial = current().snake;
+  key("ArrowUp");
+  key("KeyP");
+  expect(current().status).toBe("paused");
+  time = 5000;
+  key("Space");
+  frames.shift()!(time - lead);
+  time += 119;
+  frames.shift()!(time);
+  expect(current()).toMatchObject({ status: "playing", snake: initial, nextDirection: "up" });
+  time += 1;
+  frames.shift()!(time);
+  expect(current().direction).toBe("up");
+  expect(current().snake).not.toEqual(initial);
 });
 
 it.each(["small", "medium", "large"])("drops wake-up turns before the next frame on %s", async (size) => {

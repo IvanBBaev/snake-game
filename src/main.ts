@@ -392,7 +392,12 @@ function main(): void {
     // A busy frame can start well before its callback runs. Check input
     // against the timestamp used by the simulation. Keep callback gaps
     // separate so a constant delivery delay never triggers an early pause.
-    if (Number.isFinite(now)) lastFrameAt = Math.max(lastFrameAt, Math.min(now, at));
+    if (Number.isFinite(now)) {
+      // The first frame can be timestamped before Resume or Restart. Never
+      // count that part of the previous frame towards the new run's first tick.
+      now = Math.max(lastFrameAt, now);
+      lastFrameAt = Math.min(now, at);
+    }
     lastCallbackAt = at;
     const before = run.state;
     run.frame(now, intervalFor);
