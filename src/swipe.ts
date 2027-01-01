@@ -29,7 +29,13 @@ export function attachSwipes(
     // Storage can be disabled.
   }
   let start: { id: number; x: number; y: number; captured: boolean } | undefined;
+  // A second finger can land outside the canvas. Pointer capture follows
+  // only the first finger, and a two-finger gesture need not trigger zoom.
+  function otherContact(event: PointerEvent): void {
+    if (start && event.pointerType === "touch" && event.pointerId !== start.id) cancel();
+  }
   function cancel(): void {
+    if (start) canvas.ownerDocument?.removeEventListener("pointerdown", otherContact, { capture: true });
     start = undefined;
   }
   if (select) {
@@ -66,6 +72,9 @@ export function attachSwipes(
       // uncaptured gesture while its pointer stays over the board.
     }
     start = { id, x: event.clientX, y: event.clientY, captured };
+    if (event.pointerType === "touch") {
+      canvas.ownerDocument?.addEventListener("pointerdown", otherContact, { capture: true });
+    }
   });
   const abort = (event: PointerEvent) => {
     if (event.pointerId === start?.id) cancel();

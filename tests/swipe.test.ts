@@ -6,8 +6,8 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 function setup() {
   const capture = vi.fn();
-  const ownerDocument = { activeElement: null as EventTarget | null };
-  const canvas = Object.assign(new EventTarget(), { setPointerCapture: capture, focus: vi.fn() });
+  const ownerDocument = Object.assign(new EventTarget(), { activeElement: null as EventTarget | null });
+  const canvas = Object.assign(new EventTarget(), { ownerDocument, setPointerCapture: capture, focus: vi.fn() });
   canvas.focus.mockImplementation(() => { ownerDocument.activeElement = canvas; });
   const select = Object.assign(new EventTarget(), { value: "", ownerDocument });
   const move = vi.fn();
@@ -109,6 +109,35 @@ describe("swipes", () => {
     send("pointerdown", 0, 0);
     send("pointerup", 100, 0);
     expect(move).not.toHaveBeenCalled();
+  });
+
+  it("drops a captured swipe when a second finger lands outside the board", () => {
+    const { canvas, send, move, cancel } = setup();
+    const doc = canvas.ownerDocument;
+    const remove = vi.spyOn(doc, "removeEventListener");
+    const down = () => send("pointerdown", 10, 10, 1, { pointerType: "touch" });
+    const up = () => send("pointerup", 10, 80, 1, { pointerType: "touch" });
+    const outside = (pointerType: string) => {
+      const event = Object.assign(new Event("pointerdown", { cancelable: true }), { pointerType, pointerId: 2 });
+      expect(doc.dispatchEvent(event)).toBe(true);
+    };
+
+    down();
+    outside("touch");
+    up();
+    expect(move).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledOnce();
+    down();
+    outside("mouse");
+    up();
+    expect(move).toHaveBeenCalledOnce();
+    expect(move).toHaveBeenCalledWith("down");
+    down();
+    cancel();
+    outside("touch");
+    up();
+    expect(move).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledTimes(3);
   });
 
   it("does not turn on a multi-button mouse drag in either release order", () => {
