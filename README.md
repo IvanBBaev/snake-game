@@ -47,7 +47,11 @@ npm test         # run the Vitest suite
   When the browser reports a screen rotation, the game pauses and drops
   the unfinished swipe. Resizing the window alone keeps the game running.
   A gap of a second or more between frames, such as waking a laptop, also pauses the game
-  before the snake moves. The gap does not count towards survival time.
+  before the snake moves. A turn, swipe release or board change that arrives
+  before the first frame after that gap leaves the run paused with its
+  previous turn intact. This also applies while waiting for the first
+  frame after starting, resuming or restarting a game. The gap does not
+  count towards survival time.
   If the browser loses the drawing surface, play also stops. Board changes
   and replay are unavailable until it returns, including from the score table.
   Resume explicitly from the same position. Between moves the game

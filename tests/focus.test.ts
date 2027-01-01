@@ -896,6 +896,106 @@ it("pauses a focused board after sleep without racing through missed frames", as
   expect(render.mock.calls[4][0].snake).not.toEqual(position);
 });
 
+it.each(["small", "medium", "large"])("drops wake-up turns before the next frame on %s", async (size) => {
+  let time = 0;
+  const page = new EventTarget();
+  const canvas = Object.assign(new EventTarget(), { style: {}, setPointerCapture: vi.fn() });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, hasFocus: () => true,
+    documentElement: { style: { setProperty: vi.fn() } },
+    getElementById: (id: string) => id === "game" ? canvas : null,
+  });
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("performance", { now: () => time });
+  vi.stubGlobal("localStorage", { getItem: (key: string) => key === "snake.size" ? size : null });
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+  await import("../src/main");
+  const current = () => render.mock.calls.slice(-1)[0][0];
+  const key = (code: string) => page.dispatchEvent(Object.assign(new Event("keydown"), { code }));
+  const point = (type: string, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), {
+    pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: 50, clientY: y,
+  }));
+  const initial = current().snake;
+  time = 1000;
+  key("ArrowDown");
+  expect(current()).toMatchObject({ status: "paused", snake: initial, nextDirection: "right" });
+  expect(frames).toHaveLength(0);
+
+  // The frame timestamp precedes callback delivery by 40 ms. A key
+  // arriving 960 ms after delivery is already a full second past the
+  // frame that the simulation uses to decide whether to pause.
+  key("Space");
+  time += 120;
+  frames.shift()!(time - 40);
+  key("ArrowUp");
+  time += 960;
+  key("ArrowDown");
+  expect(current()).toMatchObject({ status: "paused", snake: initial, nextDirection: "up" });
+  expect(frames).toHaveLength(0);
+
+  key("Space");
+  frames.shift()!(time);
+  time += 999;
+  key("ArrowUp");
+  point("pointerdown", 10);
+  time += 1;
+  point("pointerup", 60);
+  expect(current()).toMatchObject({ status: "paused", snake: initial, nextDirection: "up" });
+  expect(frames).toHaveLength(0);
+
+  // Resume starts a new wait. A second stall before the first frame
+  // still pauses play, whether the swipe or the frame is delivered first.
+  key("Space");
+  point("pointerdown", 10);
+  time += 1000;
+  point("pointerup", 60);
+  expect(current()).toMatchObject({ status: "paused", snake: initial, nextDirection: "up" });
+  expect(frames).toHaveLength(0);
+  key("Enter");
+  time += 1000;
+  frames.shift()!(time);
+  expect(current()).toMatchObject({ status: "paused", snake: initial, nextDirection: "up" });
+  expect(frames).toHaveLength(0);
+
+  // Both callbacks arrive 900 ms late, but neither the frame timestamps
+  // nor their delivery times are more than one tick apart.
+  key("Space");
+  time += 960;
+  frames.shift()!(time - 900);
+  time += 120;
+  frames.shift()!(time - 900);
+  expect(current().direction).toBe("up");
+  const moved = current().snake;
+  time += 60_000;
+  key("ArrowLeft");
+  expect(current()).toMatchObject({ status: "paused", snake: moved, nextDirection: "up" });
+  expect(frames).toHaveLength(0);
+  key("Enter");
+  key("ArrowLeft"); // Fresh input before the first frame of the resumed run.
+  frames.shift()!(time);
+  time += 120;
+  frames.shift()!(time);
+  expect(current().direction).toBe("left");
+
+  // Reach the left wall, then restart long after the previous run ended.
+  for (let i = 0; i < 3 && frames.length; i++) {
+    time += 720;
+    frames.shift()!(time);
+  }
+  expect(current().status).toBe("gameover");
+  time += 60_000;
+  key("Space");
+  key("ArrowUp");
+  expect(current().status).toBe("playing");
+  time += 1000;
+  key("ArrowDown");
+  expect(current()).toMatchObject({ status: "paused", snake: initial, nextDirection: "up" });
+  expect(frames).toHaveLength(0);
+});
+
 it("drops turns received after focus loss even before the blur handler runs", async () => {
   const page = new EventTarget();
   const canvas = Object.assign(new EventTarget(), { style: {}, setPointerCapture: vi.fn() });
@@ -1000,7 +1100,9 @@ it("keeps the active run and settings when a board selector changes after focus 
   expect(write).toHaveBeenCalledWith("snake.size", "large");
 });
 
-it.each(["P", "rotation", "frame gap"])("resumes the same daily run after %s with Replay focused", async (reason) => {
+it.each(["P", "rotation", "frame gap", "late replay"])("resumes the same daily run after %s with Replay focused", async (reason) => {
+  let time = 0;
+  vi.stubGlobal("performance", { now: () => time });
   const replay = Object.assign(new EventTarget(), {
     hidden: true, blur: vi.fn(), matches: (selector: string) => selector.includes("#replay"),
   });
@@ -1036,7 +1138,10 @@ it.each(["P", "rotation", "frame gap"])("resumes the same daily run after %s wit
     page.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { code }));
   if (reason === "rotation") orientation.dispatchEvent(new Event("change"));
   else if (reason === "frame gap") frames.shift()!(1120);
-  else expect(key("KeyP")).toBe(false);
+  else if (reason === "late replay") {
+    time = 1000;
+    replay.dispatchEvent(new Event("click"));
+  } else expect(key("KeyP")).toBe(false);
   expect(current()).toMatchObject({ status: "paused", snake: moved });
   expect(active).toBe(ui.resume);
   expect(ui.resume.focus).toHaveBeenCalledOnce();

@@ -108,16 +108,24 @@ function main(): void {
   let boardSize = getBoardSize(loadSizeId());
   const run = createRun(configFor(boardSize), PAUSE_AFTER_MS);
   let nextFrame: number | undefined;
+  // The initial draw, Resume and Restart all start a fresh waiting period,
+  // even if the browser stalls before delivering the first animation frame.
+  let lastCallbackAt = performance.now();
+  let lastFrameAt = lastCallbackAt;
+  function beginFrameWait(): void {
+    lastCallbackAt = performance.now();
+    lastFrameAt = lastCallbackAt;
+  }
   const cancelSwipe = attachSwipes(
     canvas,
     document.getElementById("swipe") as HTMLSelectElement | null,
-    ensureActive,
+    canSteer,
     run.move,
   );
   function turn(direction: Direction): void {
     // A gesture begun before this command cannot steer on a later release.
     cancelSwipe();
-    if (ensureActive()) run.move(direction);
+    if (canSteer()) run.move(direction);
   }
   const turns = document.getElementById("turns") as HTMLFieldSetElement | null;
   if (turns) attachTurnButtons(turns, canvas, turn);
@@ -363,9 +371,29 @@ function main(): void {
     return false;
   }
 
+  // Input can wake the page before the first post-sleep frame. Do not let
+  // it replace the queued turn or restart the board before frame() pauses.
+  function pauseIfOverdue(at = performance.now(), since = lastFrameAt): boolean {
+    if (run.state.status !== "playing" || at - since < PAUSE_AFTER_MS) return false;
+    pause();
+    offerResumeOnReplay();
+    return true;
+  }
+
+  function canSteer(): boolean {
+    return ensureActive() && !pauseIfOverdue();
+  }
+
   function frame(now: number): void {
     nextFrame = undefined;
     if (!ensureActive()) return;
+    const at = performance.now();
+    if (pauseIfOverdue(at, lastCallbackAt)) return;
+    // A busy frame can start well before its callback runs. Check input
+    // against the timestamp used by the simulation. Keep callback gaps
+    // separate so a constant delivery delay never triggers an early pause.
+    if (Number.isFinite(now)) lastFrameAt = Math.max(lastFrameAt, Math.min(now, at));
+    lastCallbackAt = at;
     const before = run.state;
     run.frame(now, intervalFor);
     // Compare once per finish. A restored display may repaint it many times.
@@ -417,6 +445,7 @@ function main(): void {
   function resumeOrRestart(): void {
     if (!boardAvailable || document.hidden || !document.hasFocus() || run.state.status === "playing") return;
     if (comparison?.open) comparison.open = false;
+    beginFrameWait();
     run.resumeOrRestart();
     draw();
   }
@@ -491,6 +520,7 @@ function main(): void {
 
   function restartBoard(startPaused = false): void {
     shownScore = -1;
+    beginFrameWait();
     cancelSwipe();
     run.changeBoard(daily?.create ?? configFor(boardSize));
     if (startPaused || comparison?.open || !boardAvailable || document.hidden || !document.hasFocus()) run.pause();
@@ -501,7 +531,7 @@ function main(): void {
   // or replacing the run, since pausing the new board cannot restore the old one.
   function canReplaceBoard(): boolean {
     if (!boardAvailable) return false;
-    if (!document.hidden && document.hasFocus()) return true;
+    if (!document.hidden && document.hasFocus()) return !pauseIfOverdue();
     pauseForBackground();
     return false;
   }
