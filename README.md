@@ -115,7 +115,9 @@ Choose **Daily** to play the same 20×20 board at normal speed for your local ca
 same placements because food is picked from the currently free cells. Pausing keeps the
 sequence. If a replay click arrives after the tab loses focus, the current attempt
 stays paused with its position and time intact. **Choose day** starts a fresh
-attempt on any of the seven most recent local dates. After midnight the list
+attempt on any of the seven most recent local dates. If you leave the tab
+during play with **Replay daily board** focused, focus moves to **Resume**
+when you return unless you have selected another control. After midnight the list
 refreshes when you return to the tab
 or use the day picker. If the picker was open at midnight, choosing a date
 that just left the list keeps the current board. The run keeps its date, food sequence and

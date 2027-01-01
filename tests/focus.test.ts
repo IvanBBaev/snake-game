@@ -974,6 +974,69 @@ it("resumes the same daily run after pressing P on the focused Replay button", a
   expect(active).toBe(replay);
 });
 
+it.each(["blur", "pagehide", "visibilitychange", "late turn"])(
+  "offers Resume instead of replacing the daily board on return after %s",
+  async (reason) => {
+    const ui = {
+      game: Object.assign(new EventTarget(), { style: {}, focus: vi.fn() }),
+      mode: Object.assign(new EventTarget(), { value: "", blur: vi.fn() }),
+      replay: Object.assign(new EventTarget(), {
+        hidden: true, blur: vi.fn(), matches: (selector: string) => selector.includes("#replay"),
+      }),
+      resume: Object.assign(new EventTarget(), { hidden: true, focus: vi.fn() }),
+    };
+    const doc = Object.assign(new EventTarget(), {
+      hidden: false, hasFocus: vi.fn(() => true), activeElement: ui.game as EventTarget,
+      documentElement: { style: { setProperty: vi.fn() } },
+      getElementById: (id: string) => ui[id as keyof typeof ui] ?? null,
+    });
+    const page = Object.assign(new EventTarget(), { closest: () => doc.activeElement });
+    ui.resume.focus.mockImplementation(() => { doc.activeElement = ui.resume; });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("window", page);
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+    vi.stubGlobal("cancelAnimationFrame", () => frames.pop());
+    await import("../src/main");
+    ui.mode.value = "daily";
+    ui.mode.dispatchEvent(new Event("change"));
+    const current = () => render.mock.calls.slice(-1)[0][0];
+    frames.shift()!(0);
+    frames.shift()!(120);
+    const moved = current().snake;
+    doc.activeElement = ui.replay;
+    doc.hasFocus.mockReturnValue(false);
+    if (reason === "visibilitychange") {
+      doc.hidden = true;
+      doc.dispatchEvent(new Event(reason));
+    } else if (reason === "late turn") {
+      page.dispatchEvent(Object.assign(new Event("keydown"), { code: "ArrowUp" }));
+    } else page.dispatchEvent(new Event(reason));
+    expect(current()).toMatchObject({ status: "paused", snake: moved });
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(ui.resume.focus).not.toHaveBeenCalled();
+    doc.hasFocus.mockReturnValue(true);
+    page.dispatchEvent(new Event("focus"));
+    expect(ui.resume.focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(frames).toHaveLength(0);
+    doc.activeElement.dispatchEvent(new Event("click"));
+    expect(current()).toMatchObject({ status: "playing", snake: moved });
+    expect(ui.replay.blur).not.toHaveBeenCalled();
+
+    // A changed target wins, and the missed handoff is never retried.
+    doc.activeElement = ui.replay;
+    page.dispatchEvent(new Event("blur"));
+    doc.activeElement = ui.mode;
+    page.dispatchEvent(new Event("focus"));
+    doc.activeElement = ui.replay;
+    page.dispatchEvent(new Event("pagehide"));
+    page.dispatchEvent(new Event("pageshow"));
+    expect(ui.resume.focus).toHaveBeenCalledOnce();
+    expect(current()).toMatchObject({ status: "paused", snake: moved });
+  },
+);
+
 it("keeps daily progress when a delayed replay arrives outside the foreground", async () => {
   const page = new EventTarget();
   const ui = {

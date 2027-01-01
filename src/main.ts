@@ -95,6 +95,7 @@ function main(): void {
   let boardAvailable = true;
   const pauseButton = document.getElementById("pause");
   const resume = document.getElementById("resume") as HTMLButtonElement | null;
+  const replay = document.getElementById("replay") as HTMLButtonElement | null;
   const startOver = document.getElementById("startOver");
   const hint = document.getElementById("hint");
   const report = document.getElementById("runSummary");
@@ -356,8 +357,9 @@ function main(): void {
     if (!boardAvailable || run.state.status !== "playing") return false;
     // A native details element can open between two frames. Its toggle
     // notification may arrive after the next key or animation callback.
-    if (!comparison?.open && !document.hidden && document.hasFocus()) return true;
-    pause();
+    if (document.hidden || !document.hasFocus()) pauseForBackground();
+    else if (comparison?.open) pause();
+    else return true;
     return false;
   }
 
@@ -383,6 +385,25 @@ function main(): void {
     nextFrame = undefined;
     run.pause();
     draw();
+  }
+
+  // A tab switch can leave the destructive Replay action focused. Remember
+  // only the pause it caused, never a button selected while already paused.
+  let pausedOnReplay: typeof run.state | undefined;
+  function pauseForBackground(): void {
+    if (run.state.status !== "playing") return;
+    pause();
+    if (daily && replay && document.activeElement === replay) pausedOnReplay = run.state;
+  }
+
+  function returnToPage(): void {
+    refreshDays();
+    if (!pausedOnReplay || document.hidden || !document.hasFocus()) return;
+    const samePause = pausedOnReplay === run.state;
+    pausedOnReplay = undefined;
+    if (samePause && boardAvailable && !comparison?.open && document.activeElement === replay) {
+      resume?.focus({ preventScroll: true });
+    }
   }
 
   function resumeOrRestart(): void {
@@ -426,14 +447,14 @@ function main(): void {
     showScores();
     draw();
   });
-  window.addEventListener("blur", pause);
-  window.addEventListener("pagehide", pause);
+  window.addEventListener("blur", pauseForBackground);
+  window.addEventListener("pagehide", pauseForBackground);
   // A rotation can keep the tab focused while changing the coordinate
   // system under a held swipe. A resize alone need not interrupt play.
   window.screen?.orientation?.addEventListener("change", pause);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) pause();
-    else refreshDays();
+    if (document.hidden) pauseForBackground();
+    else returnToPage();
   });
   // P can arrive with Replay focused. The next Space or Enter should
   // continue this run instead of activating Replay and discarding it.
@@ -469,7 +490,7 @@ function main(): void {
   function canReplaceBoard(): boolean {
     if (!boardAvailable) return false;
     if (!document.hidden && document.hasFocus()) return true;
-    pause();
+    pauseForBackground();
     return false;
   }
 
@@ -503,7 +524,6 @@ function main(): void {
   }
 
   const mode = document.getElementById("mode") as HTMLSelectElement | null;
-  const replay = document.getElementById("replay") as HTMLButtonElement | null;
   const date = document.getElementById("dailyDate");
   const chooser = document.getElementById("dailyChooser");
   const daySelect = document.getElementById("dailyBoard") as HTMLSelectElement | null;
@@ -531,9 +551,9 @@ function main(): void {
     }
     if (comparison?.open && comparisonDay !== id) showScores();
   }
-  window.addEventListener("focus", refreshDays);
+  window.addEventListener("focus", returnToPage);
   window.addEventListener("pageshow", (event) => {
-    refreshDays();
+    returnToPage();
     if (!event.persisted) return;
     showPrevious();
     records.revisit(boardSize.id, daily?.id);
